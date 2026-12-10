@@ -577,7 +577,7 @@ class PostTests(unittest.TestCase):
         res = self.check16(FAIL, BLOCKED, BLOCKED)
         self.assertIn("HTTP 500", res[F.HOLD_POWER_ON].reason)
 
-    def test_bmc_lost_while_held_still_releases(self):
+    def test_bmc_lost_after_release_is_blocked(self):
         self.lab.na(3)
         self.check16(PASS, BLOCKED, BLOCKED)
 
@@ -635,6 +635,7 @@ class ResetTests(unittest.TestCase):
         self.check17(ResetLab(reset=61, na=None, guard=70), BLOCKED, FAIL)
         self.assertEqual(self.lab.t, 60.5)
         self.assertIn("BMC 重置", self.r.reason)
+        self.assertIn("沒有重開", self.m.reason)
         self.assertIsNone(self.outage())
 
     def test_over_300_seconds_fails_even_while_na(self):
