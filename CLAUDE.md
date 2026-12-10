@@ -1,6 +1,6 @@
 # bmc-validation-lab
 
-BMC 韌體驗證實驗室：在 WSL Ubuntu 24.04 用 QEMU 開機真正的 OpenBMC 映像檔（ASRock e3c246d4i，x86 主機板），用 QMP 控制 GPIO 模擬主機板電源訊號，再用 Python 工具透過 IPMI（ipmitool）和 Redfish 自動跑電源、故障注入、帳號、事件紀錄等驗證，交叉比對兩邊回報的狀態，產出回歸報告和 log。目前在規劃階段。
+BMC 韌體驗證實驗室：在 WSL Ubuntu 24.04 用 QEMU 開機真正的 OpenBMC 映像檔（ASRock e3c246d4i，x86 主機板），用 QMP 控制 GPIO 模擬主機板電源訊號，再用 Python 工具透過 IPMI（ipmitool）和 Redfish 自動跑電源、故障注入、帳號、事件紀錄等驗證，交叉比對兩邊回報的狀態，產出回歸報告和 log。v1 已完成，用 `python3 -m bmclab run` 執行，見 `README.md`。
 
 環境怎麼開機、哪些功能在 QEMU 裡能用，見 `docs/research/2026-12-10-qemu-openbmc-spike.md`。
 
