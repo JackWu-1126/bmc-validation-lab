@@ -47,3 +47,4 @@ bash scripts/verify.sh
 - 使用者明確說這次不用審查，才可以略過 `reviewer`，回報時要寫「未經 reviewer 審查」。規劃也一樣：使用者說不用規劃才略過，回報時寫「未經規劃審核」。
 - 拿不準算哪一類時，當成需要審查。
 - 細節見 `ai-team-template/TEAM.md`。
+- 開工時看一下 `.claude/upgrade-candidates.md`：沒標「已回顧」的有 3 筆以上，或最舊的超過 14 天，就用一句話提醒使用者可以跑 `/review-project`。不要自己跑。
