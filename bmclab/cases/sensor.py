@@ -44,8 +44,9 @@ def _run(ctx: Context) -> None:
 
     not_ready = ""
     try:
-        ctx.wait_read(lambda: _sample(ctx)[0] is not None, READY_S, interval=INTERVAL_S,
-                      expected="溫度 sensor 可讀（HTTP 200 且有 Status.Health）")
+        with ctx.label(SEGMENTS[0][0]):
+            ctx.wait_read(lambda: _sample(ctx)[0] is not None, READY_S, interval=INTERVAL_S,
+                          expected="溫度 sensor 可讀（HTTP 200 且有 Status.Health）")
     except WaitTimeout as e:
         not_ready = f"溫度 sensor 讀不到：{e.reason}"
 

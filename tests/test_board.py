@@ -146,7 +146,7 @@ class FakeQmpServer:
         elif name == "qom-get":
             pin = args["property"]
             ret = self.pins[pin]
-            self.gets += 1
+            self.gets += pin in self.false_reads   # PWROK 不算，一圈的讀取次數才不變
             if pin in self.false_reads and not ret:
                 self.false_reads[pin] += 1
         elif name == "qom-set":
@@ -319,6 +319,45 @@ class GuardTests(BoardTestCase):
         self.settle(10)
         self.assertEqual(b.snapshot().power, State.On)   # 重置前的按下不能在放開時變成關機
         self.assertNotIn(EventKind.POWER_OFF, self.kinds(b))
+
+
+class PwrokPinTests(BoardTestCase):
+    """snapshot().pwrok 是真的讀腳位，和實際電源分開。"""
+
+    def set_pin(self, value: bool) -> None:
+        with self.server.lock:
+            self.server.pins[PWROK] = value
+
+    def test_腳位和實際電源不同時照腳位回報(self) -> None:
+        b = self.started()
+        self.power_on(b)
+        events = self.kinds(b)
+        self.set_pin(False)
+        wait_until(lambda: not b.snapshot().pwrok, what="pwrok 跟著腳位變 0")
+        self.settle(10)
+        self.assertFalse(b.snapshot().pwrok)
+        self.assertEqual(b.snapshot().power, State.On)   # 實際電源不看腳位
+        self.set_pin(True)
+        wait_until(lambda: b.snapshot().pwrok, what="pwrok 跟著腳位變 1")
+        self.assertEqual(self.kinds(b), events)
+
+    def test_保護期內也讀腳位(self) -> None:
+        b = self.make()
+        b.start()
+        self.assertTrue(b.snapshot().guard)
+        self.set_pin(True)
+        wait_until(lambda: b.snapshot().pwrok, what="pwrok 跟著腳位變 1")
+        self.assertEqual((b.snapshot().guard, b.snapshot().power), (True, State.Off))
+
+    def test_重置當下的腳位記在事件裡_之後寫回(self) -> None:
+        b = self.started()
+        self.power_on(b)
+        self.server.qemu_reset()
+        wait_until(lambda: EventKind.QEMU_RESET in self.kinds(b))
+        [e] = [e for e in b.events_since(0) if e.kind is EventKind.QEMU_RESET]
+        self.assertEqual(e.detail, "當下 PWROK 腳位=0")
+        wait_until(lambda: b.snapshot().pwrok, what="寫回後 pwrok 變 1")
+        self.assertEqual(b.snapshot().power, State.On)
 
 
 class PowerTests(BoardTestCase):

@@ -376,8 +376,9 @@ class Board:
         for ev in events:
             if ev.get("event") == "RESET":
                 reset = True
+                self._read_pwrok()   # 寫回之前先讀，重置把腳位清成 0 才看得到
                 with self._lock:
-                    self._event(EventKind.QEMU_RESET)
+                    self._event(EventKind.QEMU_RESET, f"當下 PWROK 腳位={int(self._pwrok)}")
                 self._enter_guard()
         return reset
 
@@ -394,6 +395,12 @@ class Board:
         with self._lock:
             self._psout = True
             self._reset_pin = True
+
+    def _read_pwrok(self) -> None:
+        """讀 BMC 端的 PWROK 腳位。只給 snapshot().pwrok 和事件細節用，不影響實際電源。"""
+        value = self._get(PWROK)
+        with self._lock:
+            self._pwrok = value
 
     def _tick(self) -> None:
         self._qmp.drain()
@@ -414,6 +421,7 @@ class Board:
                 return   # 重置後的低電位不是按鍵：丟掉這一圈的讀值
             self._judge(psout, reset)
         self._check_post()
+        self._read_pwrok()
 
     def _judge(self, psout: bool, reset: bool) -> None:
         now = self._clock.now()
@@ -456,7 +464,7 @@ class Board:
     def _power_on(self) -> None:
         with self._lock:
             self._on = True
-            self._pwrok = True
+            self._pwrok = True   # 先填要寫的值，同一圈結束前會換成真的讀到的
             self._post_done = False
             self._post_at = self._clock.now() + self._post_delay
             self._event(EventKind.POWER_ON)

@@ -89,13 +89,8 @@ def _take_baseline(ctx: Context) -> _Baseline:
     return _Baseline(t, mark, events, sel, [e for e in (mark_error, event_error, sel_error) if e])
 
 
-def _new_events(ctx: Context, base: _Baseline) -> tuple[Optional[list[str]], str]:
-    """掉電後 EventLog 新增的 Id；沒讀完回 (None, 原因)。"""
-    if base.events is None:
-        return None, "掉電前的 EventLog 讀不到"
-    now, error = try_read(ctx, lambda: event_log_ids(ctx), "EventLog ")
-    if error:
-        return None, error
+def _new_events(base: _Baseline, now: list[str]) -> tuple[Optional[list[str]], str]:
+    """掉電後 EventLog 新增的 Id；比對不可靠時回 (None, 原因)。"""
     if set(base.events) - set(now):
         return None, "掉電前的 EventLog 紀錄不見了，無法比對"
     old = set(base.events)
@@ -115,6 +110,24 @@ def _new_sel(base: _Baseline, now: list[SelEntry],
         return None, "截止點的 SEL 紀錄不見了，無法比對"
     old = {s.record_id for s in base.sel}
     return [s for s in now[:ids.index(last_id) + 1] if s.record_id not in old], ""
+
+
+def _sel_ids(entries: Optional[list[SelEntry]]) -> str:
+    """筆數和編號，連號的併成一段，例如「4 筆，編號 1～3、7」。"""
+    if entries is None:
+        return "讀不到"
+    spans: list[list[int]] = []
+    for i in (s.record_id for s in entries):
+        if spans and i == spans[-1][1] + 1:
+            spans[-1][1] = i
+        else:
+            spans.append([i, i])
+    text = "、".join(str(a) if a == b else f"{a}～{b}" for a, b in spans)
+    return f"{len(entries)} 筆" + (f"，編號 {text}" if text else "")
+
+
+def _event_count(ids: Optional[list[str]]) -> str:
+    return "讀不到" if ids is None else f"{len(ids)} 筆"
 
 
 def _sel_text(s: SelEntry) -> str:
@@ -158,15 +171,27 @@ def _check_logged(ctx: Context, c: Check, base: _Baseline, dropped_at: float) ->
     else:
         last_id, sel_error = try_read(ctx, ctx.ipmi.sel_last_id, "SEL 截止點")
     c.evidence(f"截止點：掉電後 {ctx.clock.now() - dropped_at:.1f} 秒，最後一筆 SEL 編號 "
-               f"{sel_error or last_id}")
-    events, event_error = _new_events(ctx, base)
+               f"{sel_error or ('無（清單是空的）' if last_id is None else last_id)}")
+    events: Optional[list[str]] = None
+    events_now: Optional[list[str]] = None
+    event_error = "掉電前的 EventLog 讀不到"
+    if base.events is not None:
+        events_now, event_error = try_read(ctx, lambda: event_log_ids(ctx), "EventLog ")
+        if not event_error:
+            events, event_error = _new_events(base, events_now)
     new: Optional[list[SelEntry]] = None
+    sel_now: Optional[list[SelEntry]] = None
     if not sel_error:
         sel_now, sel_error = try_read(ctx, ctx.ipmi.sel_entries, "SEL ")
         if not sel_error:
             new, sel_error = _new_sel(base, sel_now, last_id)
     for text in base.errors:
         c.evidence(text)
+    # 前後的清單都列出來，讀報告的人才能自己比對
+    c.evidence(f"掉電前的 SEL：{_sel_ids(base.sel)}")
+    c.evidence(f"掉電後的 SEL（編號大於截止點的不採計）：{_sel_ids(sel_now)}")
+    c.evidence(f"掉電前的 EventLog：{_event_count(base.events)}")
+    c.evidence(f"掉電後的 EventLog：{_event_count(events_now)}")
     c.evidence(f"新增的 EventLog：{'、'.join(events) if events else event_error or '無'}")
     for s in new or ():
         c.evidence(f"新增的 {_sel_text(s)}")
@@ -191,7 +216,8 @@ def _check_logged(ctx: Context, c: Check, base: _Baseline, dropped_at: float) ->
 
 
 def run_pwrok(ctx: Context) -> None:
-    base = _take_baseline(ctx)
+    with ctx.label(DROP_LOGGED):
+        base = _take_baseline(ctx)
     with ctx.check(DROP_POWER_OFF):
         ctx.board.drop_pwrok()
         dropped_at = ctx.clock.now()
@@ -217,7 +243,8 @@ def run_post(ctx: Context) -> None:
     error: Optional[Exception] = None   # 基準或卡住期間的 Journal 讀取錯誤
     mark: Optional[JournalMark] = None
     try:
-        mark = ctx.journal.mark()
+        with ctx.label(HOLD_INCOMPLETE):
+            mark = ctx.journal.mark()
     except (TransportError, ReadError) as e:
         error = e
 
@@ -240,7 +267,8 @@ def run_post(ctx: Context) -> None:
     early: list[JournalEntry] = []
     if error is None:
         try:
-            early = post_complete()
+            with ctx.label(HOLD_INCOMPLETE):
+                early = post_complete()
         except (TransportError, ReadError) as e:
             error = e
     held_to = ctx.clock.now()

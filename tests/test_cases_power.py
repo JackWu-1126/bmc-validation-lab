@@ -85,6 +85,46 @@ class DeclarationTests(unittest.TestCase):
         self.assertEqual(starts["power_off_ipmi"], On)
 
 
+class CommandTests(unittest.TestCase):
+    """每個測項送出的是哪個指令、走哪個管道，另一個管道不可以被呼叫。"""
+
+    REDFISH = {
+        "power_on_redfish": "On",
+        "power_graceful_shutdown_redfish": "GracefulShutdown",
+        "power_force_off_redfish": "ForceOff",
+        "power_force_restart_redfish": "ForceRestart",
+        "power_cycle_redfish": "PowerCycle",
+        "power_cycle_when_off_redfish": "PowerCycle",
+    }
+    IPMI = {
+        "power_on_ipmi": "on",
+        "power_soft_ipmi": "soft",
+        "power_off_ipmi": "off",
+        "power_reset_ipmi": "reset",
+        "power_cycle_ipmi": "cycle",
+    }
+
+    def sent(self, scenario):
+        """起始狀態已經到位，所以記錄到的都是測項自己送的。"""
+        lab = CaseLab(scenario.start_state)
+        run_one(lab, scenario)
+        return lab.ipmi.calls_of("chassis"), lab.redfish.calls
+
+    def test_every_power_test_is_listed(self):
+        self.assertEqual({**self.REDFISH, **self.IPMI}.keys(), {s.name for s in power.SCENARIOS})
+
+    def test_redfish_tests_send_their_reset_type_only(self):
+        for name, reset_type in self.REDFISH.items():
+            with self.subTest(name):
+                self.assertEqual(self.sent(by_name(name)), (
+                    [], [("post", RESET_PATH, {"ResetType": reset_type}, 8.0, None)]))
+
+    def test_ipmi_tests_send_their_chassis_command_only(self):
+        for name, op in self.IPMI.items():
+            with self.subTest(name):
+                self.assertEqual(self.sent(by_name(name)), ([("chassis", op)], []))
+
+
 class SimpleTransitionTests(unittest.TestCase):
     """AC-7、8、9。"""
 

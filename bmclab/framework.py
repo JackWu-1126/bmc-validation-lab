@@ -189,6 +189,17 @@ class Context:
         self._need_declared(name)
         self._runner.record(name, Status.BLOCKED, reason=reason)
 
+    @contextmanager
+    def label(self, name: str) -> Iterator[None]:
+        """check 之外送的指令，在報告裡歸到哪個測項。只影響指令紀錄，不影響結果。"""
+        self._need_declared(name)
+        runner, before = self._runner, self._runner.label
+        runner.label = name
+        try:
+            yield
+        finally:
+            runner.label = before
+
     def passed(self, name: str) -> bool:
         """這個測項已經有結果，而且是通過。"""
         self._need_declared(name)
@@ -438,6 +449,7 @@ class Runner:
         self._results: dict[str, TestResult] = {}
         self._started: set[str] = set()
         self._bmc_lost = False
+        self.label = ""   # check 之外的指令歸到哪個測項，用 Context.label() 設定
         self._solo = ""   # 正在跑的情境只有一個測項時，那個測項的名稱
 
     @property
@@ -446,7 +458,7 @@ class Runner:
 
     @property
     def current_test(self) -> str:
-        return self.active.name if self.active else self._solo
+        return self.active.name if self.active else self.label or self._solo
 
     def result_of(self, name: str) -> Optional[TestResult]:
         return self._results.get(name)

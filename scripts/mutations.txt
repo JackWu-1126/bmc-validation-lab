@@ -99,3 +99,30 @@ sha 不符仍套用已知發現|bmclab/session.py|s/sha_ok=self.preflight.sha_ok
 測項順序不對|bmclab/session.py|s/\*info.SCENARIOS, \*sensor.SCENARIOS/*sensor.SCENARIOS, *info.SCENARIOS/  ## expect: test_scenario_order
 前置檢查失敗留下空資料夾|bmclab/__main__.py|s/path.rmdir()/pass/  ## expect: test_precondition_lists_everything_and_exits_2
 時間窗沒按測項切開|bmclab/report.py|s/samples = \[s for s in w.samples if .*/samples = list(w.samples)/  ## expect: test_window_is_split_by_test
+收斂不看實際電源|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.ipmi is r.redfish is state else None/  ## expect: FAIL: test_actual_power_alone_not_reached_fails
+收斂不看 IPMI|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.redfish is r.power is state else None/  ## expect: FAIL: test_ipmi_alone_not_reached_fails
+收斂不看 Redfish|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.ipmi is r.power is state else None/  ## expect: FAIL: test_redfish_alone_not_reached_fails
+起始狀態不看實際電源|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.ipmi is r.redfish is state/  ## expect: FAIL: test_start_state_actual_power_alone_differs
+起始狀態不看 IPMI|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.redfish is r.power is state/  ## expect: FAIL: test_start_state_ipmi_alone_differs
+起始狀態不看 Redfish|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.ipmi is r.power is state/  ## expect: FAIL: test_start_state_redfish_alone_differs
+GracefulShutdown 改送 ForceOff|bmclab/cases/power.py|s/redfish_sender(c, "GracefulShutdown")/redfish_sender(c, "ForceOff")/  ## expect: FAIL: test_redfish_tests_send_their_reset_type_only
+power_on_ipmi 改走 Redfish|bmclab/cases/power.py|s/ipmi_sender(c, "on")/redfish_sender(c, "On")/  ## expect: FAIL: test_ipmi_tests_send_their_chassis_command_only
+power_soft_ipmi 改送 off|bmclab/cases/power.py|s/ipmi_sender(c, "soft")/ipmi_sender(c, "off")/  ## expect: FAIL: test_ipmi_tests_send_their_chassis_command_only
+power_cycle_redfish 改走 IPMI|bmclab/cases/power.py|s/lambda c: redfish_sender(c, "PowerCycle")/lambda c: ipmi_sender(c, "cycle")/  ## expect: FAIL: test_redfish_tests_send_their_reset_type_only
+壓力測試改走 IPMI|bmclab/cases/stress.py|s/import CYCLE_EXPECTED, power_cycle_once, redfish_sender/import CYCLE_EXPECTED, power_cycle_once, ipmi_sender/;s/redfish_sender(ctx, "PowerCycle")/ipmi_sender(ctx, "cycle")/  ## expect: FAIL: test_sends_redfish_power_cycle_only
+PWROK 腳位沒有真的讀|bmclab/board.py|s/value = self._get(PWROK)/value = self._on/  ## expect: FAIL: test_腳位和實際電源不同時照腳位回報
+每圈沒讀 PWROK 腳位|bmclab/board.py|/^        self._check_post()$/,/^$/ s/self._read_pwrok()/pass/  ## expect: FAIL: test_腳位和實際電源不同時照腳位回報
+實際電源改看 PWROK 腳位|bmclab/board.py|s/power=State.On if self._on else/power=State.On if self._pwrok else/  ## expect: FAIL: test_腳位和實際電源不同時照腳位回報
+重置當下沒讀 PWROK 腳位|bmclab/board.py|s/self._read_pwrok()   # 寫回之前.*/pass/  ## expect: FAIL: test_重置當下的腳位記在事件裡_之後寫回
+check 之外的指令沒標測項|bmclab/framework.py|s/        runner.label = name/        pass/  ## expect: FAIL: test_commands_outside_check_are_labelled
+AC-15 基準沒標測項|bmclab/cases/fault.py|s/    with ctx.label(DROP_LOGGED):/    if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
+AC-16 卡住期間的讀取沒標測項|bmclab/cases/fault.py|s/with ctx.label(HOLD_INCOMPLETE):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
+建立唯讀帳號沒標測項|bmclab/cases/info.py|s/with ctx.label("auth_readonly_read"):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
+AC-15 證據沒列掉電前的 SEL|bmclab/cases/fault.py|s/c.evidence(f"掉電前的 SEL：.*/pass/  ## expect: FAIL: test_evidence_lists_before_and_after
+AC-15 證據沒列掉電後的 EventLog|bmclab/cases/fault.py|s/c.evidence(f"掉電後的 EventLog：.*/pass/  ## expect: FAIL: test_evidence_lists_before_and_after
+報告說 jsonl 有完整內容|bmclab/report.py|s/ 字元）"$/ 字元，完整內容見 commands.jsonl）"/  ## expect: FAIL: test_clipped_note_matches_what_is_logged
+單輪上限放寬|bmclab/poller.py|s/^ROUND_LIMIT = 0.9/ROUND_LIMIT = 1.5/  ## expect: FAIL: test_defaults_give_at_least_one_round_per_second
+輪詢間隔放寬|bmclab/poller.py|s/^ROUND_INTERVAL = 0.5/ROUND_INTERVAL = 2.0/  ## expect: FAIL: test_defaults_give_at_least_one_round_per_second
+觀察字樣重複|bmclab/report.py|s/r.title if r.title.startswith("觀察") else f"觀察：{r.title}"/f"觀察：{r.title}"/  ## expect: FAIL: test_observe_prefix_appears_once
+等溫度 sensor 就緒的讀取沒標測項|bmclab/cases/sensor.py|s/with ctx.label(SEGMENTS\[0\]\[0\]):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
+錯誤密碼前的基準沒標測項|bmclab/cases/info.py|s/with ctx.label("auth_valid_after_wrong_password"):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled

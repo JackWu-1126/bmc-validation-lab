@@ -16,7 +16,8 @@ from unittest import mock
 from bmclab import report as rp
 from bmclab.types import (EXIT_MEANINGS, CycleStat, EnvInfo, Outcome, Round, RunReport, State, Status,
                           TestResult, Window, WindowKind, CommandRecord, BoardEvent, exit_code)
-from tests.fakes import make_sample_report
+from bmclab.clients import CommandRecorder
+from tests.fakes import FakeRedactor, make_sample_report
 
 EXTERNAL = re.compile(r"(?i)(\bsrc\s*=|\bhref\s*=|url\s*\(|@import|xmlns)")
 ENV = EnvInfo("img.mtd", "ab" * 32, True, "8.2.2", "2.13", "2.13")
@@ -169,6 +170,13 @@ class JunitTest(unittest.TestCase):
         self.assertIn("BMC 回成功但電源沒有動作", obs.find("system-out").text)
         self.assertIsNone(by["info_firmware_version"].find("failure"))
 
+    def test_observe_prefix_appears_once(self) -> None:
+        for title in ("觀察：關機時送 PowerCycle", "關機時送 PowerCycle"):
+            with self.subTest(title):
+                r = TestResult("t", title, "AC-12", Status.OBSERVE, start=1000.0, end=1001.0, reason="x")
+                out = ET.fromstring(rp.render_junit(make_report([r]))).find("testcase/system-out").text
+                self.assertEqual(out.splitlines()[0], "觀察：關機時送 PowerCycle")
+
     def test_counts_for_arbitrary_mix(self) -> None:
         sts = [Status.PASS] * 3 + [Status.FAIL] * 2 + [Status.KNOWN] + [Status.BLOCKED] * 4 + [Status.OBSERVE]
         rep = make_report([tr(f"t{i}", s) for i, s in enumerate(sts)])
@@ -284,6 +292,20 @@ class TruncationTest(unittest.TestCase):
         text = rp.render_html(make_report([tr("t", Status.FAIL)], commands=cmds))
         self.assertNotIn("Z" * 700, text)
         self.assertIn("省略 4400 字元", text)
+
+    def test_clipped_note_matches_what_is_logged(self) -> None:
+        """commands.jsonl 裡的回應也是截斷過的，報告不可以說那裡有完整內容。"""
+        logged = []
+        recorder = CommandRecorder(FakeRedactor(), logged.append)
+        recorder.set_test("t")   # 歸到測項，報告才會列出這個指令
+        recorder.record("ipmi", "r", "Z" * 5000, 1001.0, 0.1)
+        rep = make_report([tr("t", Status.FAIL)], commands=logged)
+        text = rp.render_html(rep)
+        self.assertNotIn("完整內容", text)
+        self.assertIn("每筆回應也只記錄前 2000 字元", text)
+        self.assertIn("每筆回應只記錄前 2000 字元", text)   # 原始檔案那一節
+        kept = json.loads(rp.render_commands_jsonl(rep))["response"]
+        self.assertEqual(kept.count("Z"), 2000)
 
     def test_window_samples_truncated(self) -> None:
         rounds = make_rounds(80)

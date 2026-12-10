@@ -14,18 +14,18 @@
 
 | 功能 | 狀態（已完成/進行中/規劃中/之後/不做） | 規格 | 依賴 |
 |---|---|---|---|
-| 主機板模擬器：唯一的 QMP 連線，處理電源鍵、Reset、PWROK、POST 完成、故障指令和改溫度 | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 無 |
-| 主機板模擬器：處理 QEMU 重置（AC-17 需要） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 主機板模擬器 |
-| BMC 用戶端：ipmitool、Redfish（`urllib`），含逾時、重試、密碼不進參數也不進 log | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 無 |
-| 環境管理：前置檢查、sha256 警告、乾淨映像副本、QEMU 啟停、就緒等待、清理 | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 主機板模擬器、BMC 用戶端 |
-| 測試框架：三方狀態查詢、收斂判定、不一致時間窗註記、5 種測項結果、已知發現綁定、失敗後繼續、exit code | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 環境管理 |
-| 報告：`report.html`、`junit.xml`、原始 log、命令列進度（AC-13、AC-24～AC-26、AC-28） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架 |
-| BMC 資訊與帳號（AC-18～AC-20；AC-20 要看實際電源） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器 |
-| 溫度 sensor：改模擬溫度，驗 Redfish 健康狀態跟著門檻變化（AC-29，不比對 IPMI） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器、環境管理（QEMU 要多掛溫度感測器和 FRU） |
-| 電源操作與交叉比對（AC-7～AC-14） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器 |
-| 故障注入：掉電、POST 卡住（AC-15、AC-16；POST 狀態看 Redfish 的 BMC Journal） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器 |
-| 故障注入：BMC 自己重開機（AC-17） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 主機板模擬器：處理 QEMU 重置、測試框架 |
-| 壓力回歸：連續電源循環，次數可調（AC-21） | 規劃中 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 電源操作與交叉比對 |
+| 主機板模擬器：唯一的 QMP 連線，處理電源鍵、Reset、PWROK、POST 完成、故障指令和改溫度 | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 無 |
+| 主機板模擬器：處理 QEMU 重置（AC-17 需要） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 主機板模擬器 |
+| BMC 用戶端：ipmitool、Redfish（`urllib`），含逾時、重試、密碼不進參數也不進 log | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 無 |
+| 環境管理：前置檢查、sha256 警告、乾淨映像副本、QEMU 啟停、就緒等待、清理 | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 主機板模擬器、BMC 用戶端 |
+| 測試框架：三方狀態查詢、收斂判定、不一致時間窗註記、5 種測項結果、已知發現綁定、失敗後繼續、exit code | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 環境管理 |
+| 報告：`report.html`、`junit.xml`、原始 log、命令列進度（AC-13、AC-24～AC-26、AC-28） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架 |
+| BMC 資訊與帳號（AC-18～AC-20；AC-20 要看實際電源） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器 |
+| 溫度 sensor：改模擬溫度，驗 Redfish 健康狀態跟著門檻變化（AC-29，不比對 IPMI） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器、環境管理（QEMU 要多掛溫度感測器和 FRU） |
+| 電源操作與交叉比對（AC-7～AC-14） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器 |
+| 故障注入：掉電、POST 卡住（AC-15、AC-16；POST 狀態看 Redfish 的 BMC Journal） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 測試框架、主機板模擬器 |
+| 故障注入：BMC 自己重開機（AC-17） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 主機板模擬器：處理 QEMU 重置、測試框架 |
+| 壓力回歸：連續電源循環，次數可調（AC-21） | 已完成 | [v1](specs/2026-12-10-bmc-validation-v1.md) | 電源操作與交叉比對 |
 | 溫度以外的數值型 sensor（電壓、風扇等）、溫度 sensor 的 IPMI 比對 | 之後 | — | 溫度 sensor |
 | 韌體更新測試 | 之後 | — | — |
 | 遠端主控台（KVM／SOL） | 之後 | — | — |

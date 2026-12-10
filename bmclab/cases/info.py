@@ -96,12 +96,13 @@ def _run_wrong_password(ctx: Context) -> None:
     user = getattr(ctx.redfish, "user", "root")
     baseline: list[str] = []
     # 錯誤密碼之前先用正確密碼查一次，之後才能分辨「被錯誤密碼影響」和「本來就連不上」
-    try:
-        baseline.append(f"IPMI 正確密碼：{ctx.ipmi.power_status(REDFISH_TIMEOUT_S)}")
-        code, _ = ctx.redfish.get(SYSTEM_PATH, REDFISH_TIMEOUT_S)
-        baseline.append(f"Redfish 正確密碼：HTTP {code}")
-    except (TransportError, ReadError) as e:
-        baseline.append(f"錯誤密碼之前的基準查詢失敗：{e}")
+    with ctx.label("auth_valid_after_wrong_password"):
+        try:
+            baseline.append(f"IPMI 正確密碼：{ctx.ipmi.power_status(REDFISH_TIMEOUT_S)}")
+            code, _ = ctx.redfish.get(SYSTEM_PATH, REDFISH_TIMEOUT_S)
+            baseline.append(f"Redfish 正確密碼：HTTP {code}")
+        except (TransportError, ReadError) as e:
+            baseline.append(f"錯誤密碼之前的基準查詢失敗：{e}")
 
     with ctx.check("auth_wrong_password_ipmi") as c:
         accepted = ctx.ipmi.try_password(wrong)   # 只試 1 次
@@ -143,9 +144,10 @@ def _run_readonly(ctx: Context) -> None:
     auth = (user, password)
     reason = ""
     try:
-        code, body = ctx.redfish.post(
-            ACCOUNTS_PATH, {"UserName": user, "Password": password, "RoleId": "ReadOnly"},
-            ACCOUNT_CREATE_TIMEOUT_S)
+        with ctx.label("auth_readonly_read"):
+            code, body = ctx.redfish.post(
+                ACCOUNTS_PATH, {"UserName": user, "Password": password, "RoleId": "ReadOnly"},
+                ACCOUNT_CREATE_TIMEOUT_S)
         if not 200 <= code < 300:
             reason = f"建立唯讀帳號被拒絕：HTTP {code}"
     except TransportError as e:

@@ -162,6 +162,18 @@ class ThreadTests(unittest.TestCase):
         self.assertAlmostEqual(next_delay(10.0, 10.3), 0.2)
         self.assertEqual(next_delay(10.0, 10.9), 0.0)
 
+    def test_defaults_give_at_least_one_round_per_second(self):
+        """AC-13：每 0.5 秒開始一輪、單輪上限 0.9 秒。兩輪的間隔最多是兩者中較大的，要小於 1 秒。"""
+        idle = Poller(FakeRoundSource(FakeClock()))
+        ipmi, redfish = FakeIpmi(power=On), FakeRedfish({SYS: (200, {"PowerState": "On"})})
+        source = LiveRoundSource(ipmi, redfish, FakeBoard(FakeClock(), power=On))
+        self.assertEqual((PollThread(idle)._interval, source.limit), (0.5, 0.9))
+        for took in (0.0, 0.3, source.limit):
+            self.assertLess(took + next_delay(0.0, took), 1.0)
+        source.read(0)   # 預設上限真的用在請求上
+        self.assertEqual(ipmi.calls_of("power_status"), [("power_status", 0.9)])
+        self.assertEqual(redfish.calls_of("get"), [("get", SYS, 0.9, None)])
+
     def test_thread_runs_and_stops(self):
         done = threading.Event()
 

@@ -240,6 +240,25 @@ class FullRunTests(Case):
         self.assertEqual(len(self.lab.bmc.wrong_passwords), 2)
         self.assertNotIn("沒有記錄到屬於這個測項的指令", self.html())
 
+    def test_commands_outside_check_are_labelled(self):
+        """掉電前的基準、POST 卡住期間的 Journal、建立唯讀帳號，都要歸到測項。"""
+        s = self.session()
+        s.run()
+        sent = [(c.test, c.request) for c in s.commands]
+
+        def count(test, text):
+            return sum(1 for t, request in sent if t == test and text in request)
+        self.assertEqual(count("auth_readonly_read", "POST /redfish/v1/AccountService/Accounts"), 1)
+        self.assertEqual(count("auth_valid_after_wrong_password", "chassis power status"), 2)
+        self.assertEqual(count(KF1, "EventLog/Entries"), 2)          # 掉電前、後各一次
+        self.assertEqual(count(KF1, "raw 0x0a 0x43"), 3)             # 再加截止點
+        self.assertGreaterEqual(count(KF1, "Journal/Entries"), 1)
+        self.assertGreaterEqual(count("fault_post_hold_reported_incomplete", "Journal/Entries"), 2)
+        # 開始測試之後，沒歸到測項的只能是帶到起始狀態的電源指令
+        first = next(i for i, (t, _) in enumerate(sent) if t)
+        rest = {request.split(" {")[0] for t, request in sent[first:] if not t}
+        self.assertEqual(rest, {"POST " + FakeBmc.RESET})
+
     def test_poll_commands_have_their_own_label(self):
         s = self.session()
         s._poll_recorder.record("ipmi", "x", "y", 0, 0)

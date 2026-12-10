@@ -22,6 +22,7 @@ from typing import Any, Optional
 
 from .types import (BoardEvent, CommandRecord, CycleStat, Outcome, Round, RunReport, State,
                     Status, TestResult, Window, WindowKind)
+from .clients import RESPONSE_LOG_LIMIT
 from .poller import classify_round
 
 __all__ = ["write_report", "render_html", "render_junit", "render_timeline_csv",
@@ -75,7 +76,7 @@ def _clip(s: Any, n: int = CELL_MAX_CHARS) -> str:
     s = str(s)
     if len(s) <= n:
         return s
-    return s[:n] + f"…（省略 {len(s) - n} 字元，完整內容見 commands.jsonl）"
+    return s[:n] + f"…（省略 {len(s) - n} 字元）"
 
 
 def _status(r: TestResult) -> Status:
@@ -539,7 +540,9 @@ def _commands_table(c: _Ctx, cmds: list[CommandRecord]) -> str:
     rows = [[_esc(c.rel_s(x.t)), f"{x.duration:.2f}s", _esc(x.channel),
              f'<span class="mono">{_esc(_clip(x.request))}</span>',
              f'<span class="mono">{_esc(_clip(x.response))}</span>'] for x in cmds]
-    return _table(["時間", "耗時", "通道", "請求（已遮蔽）", "回應（已遮蔽）"], rows, num_cols=(0, 1))
+    note = (f'<p class="small mut">每格最多顯示 {CELL_MAX_CHARS} 字元；commands.jsonl 留得比較長，'
+            f'但每筆回應也只記錄前 {RESPONSE_LOG_LIMIT} 字元。</p>')
+    return _table(["時間", "耗時", "通道", "請求（已遮蔽）", "回應（已遮蔽）"], rows, num_cols=(0, 1)) + note
 
 
 def _events_table(c: _Ctx, evs: list[BoardEvent]) -> str:
@@ -841,7 +844,7 @@ def _timeline_section(c: _Ctx) -> str:
         out.append(f"<h3>主機板模擬器事件（共 {len(c.rep.board_events)} 筆）</h3>")
         out.append('<p class="small mut">power_on／power_off：主機通電／斷電（soft 正常關機、forced 按住電源鍵強制關機、'
                    'fault 故障掉電）；reset_pulse：收到 Reset；post_complete：開機自我測試完成；'
-                   'qemu_reset：BMC 重開；guard_end：BMC 重開後重新接管腳位。</p>')
+                   'qemu_reset：BMC 重開（細節是當下讀到的 PWROK 腳位，0 表示被清掉，模擬器會馬上寫回）；guard_end：BMC 重開後重新接管腳位。</p>')
         out.append(_events_table(c, sorted(c.rep.board_events, key=lambda e: e.t)))
     return "".join(out)
 
@@ -862,7 +865,7 @@ def _logs_section(c: _Ctx) -> str:
         ("report.html", "這份報告"), ("junit.xml", "給 CI 讀的 JUnit XML"),
         (cl if cl else "（沒有主控台 log）", "QEMU 主控台輸出"),
         ("logs/board.log", "主機板模擬器的訊號事件"),
-        ("commands.jsonl", "每一個送出的 IPMI／Redfish 指令與回應（密碼已換成 ***）"),
+        ("commands.jsonl", f"每一個送出的 IPMI／Redfish 指令與回應（密碼已換成 ***，每筆回應只記錄前 {RESPONSE_LOG_LIMIT} 字元）"),
         ("timeline.csv", "每一輪查詢一行，不縮減"),
     ]
     return ("<h2>原始檔案</h2><p class=\"small mut\">都在報告資料夾內（用相對路徑，不是連結）。</p><ul>"
@@ -932,7 +935,7 @@ def render_junit(rep: RunReport) -> bytes:
             ET.SubElement(tc, "skipped", {"message": _clean(r.reason or "blocked")})
         elif s is Status.OBSERVE:
             out = ET.SubElement(tc, "system-out")
-            lines = [f"觀察：{r.title}"]
+            lines = [r.title if r.title.startswith("觀察") else f"觀察：{r.title}"]
             if r.reason:
                 lines.append(r.reason)
             lines.extend(detail)

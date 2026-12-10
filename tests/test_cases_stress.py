@@ -4,7 +4,7 @@ from __future__ import annotations
 import unittest
 
 from bmclab.cases import stress
-from bmclab.framework import Params
+from bmclab.framework import RESET_PATH, Params
 from bmclab.types import Outcome, State, Status, TransportError
 from tests.test_cases_power import CaseLab
 from tests.test_framework import raiser
@@ -41,6 +41,12 @@ class StressTests(unittest.TestCase):
                 r, cycles = run(lab, n)
                 self.assertEqual((r.status, len(cycles)), (Status.PASS, n))
                 self.assertEqual(len(lab.redfish.calls_of("post")), n)
+
+    def test_sends_redfish_power_cycle_only(self):
+        lab = CaseLab(On)
+        run(lab, 2)
+        self.assertEqual([c[1:3] for c in lab.redfish.calls], [(RESET_PATH, {"ResetType": "PowerCycle"})] * 2)
+        self.assertEqual(lab.ipmi.calls_of("chassis"), [])
 
     def test_cycle_spans_for_every_cycle_including_failed(self):
         lab = CaseLab(On)

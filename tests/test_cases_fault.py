@@ -432,6 +432,32 @@ class PwrokTests(unittest.TestCase):
         self.assertIs(self.run15().status, BLOCKED)
         self.assertIn("失聯", self.r.reason)
 
+    # --- 證據
+    def test_evidence_lists_before_and_after(self):
+        self.lab.events += ["a", "b"]
+        self.lab.ipmi.sel[:] = [sel(i, T - 600) for i in (1, 2, 3, 7)]
+        self.lab.add_sel(8)
+        self.lab.at(5, self.lab.events.append, "c")
+        self.assert_passed()
+        for text in ("掉電前的 SEL：4 筆，編號 1～3、7", "不採計）：5 筆，編號 1～3、7～8",
+                     "掉電前的 EventLog：2 筆", "掉電後的 EventLog：3 筆"):
+            self.assertIn(text, self.evidence())
+
+    def test_evidence_empty_lists(self):
+        self.lab.ipmi.sel.clear()
+        self.assert_kf1()
+        for text in ("最後一筆 SEL 編號 無", "掉電前的 SEL：0 筆", "不採計）：0 筆",
+                     "掉電前的 EventLog：0 筆", "掉電後的 EventLog：0 筆"):
+            self.assertIn(text, self.evidence())
+
+    def test_evidence_unreadable_lists(self):
+        self.lab.ipmi.fail("sel_entries", TransportError("逾時"), 3)
+        self.lab.event_log_is((500, None), t=4)     # 基準的 SEL 讀不到，多花 2 秒
+        self.assert_blocked()
+        for text in ("掉電前的 SEL：讀不到", "不採計）：讀不到",
+                     "掉電前的 EventLog：0 筆", "掉電後的 EventLog：讀不到"):
+            self.assertIn(text, self.evidence())
+
     def test_baseline_is_taken_before_drop(self):
         order = []
 

@@ -138,6 +138,24 @@ class ConvergeTests(unittest.TestCase):
         self.assertEqual(r.expected, "三方都是 Off")
         self.assertIsNone(r.finding)
 
+    def test_ipmi_alone_not_reached_fails(self):
+        self.assert_one_side_fails("ipmi", "IPMI=On、Redfish=Off、實際電源=Off")
+
+    def test_redfish_alone_not_reached_fails(self):
+        self.assert_one_side_fails("redfish", "IPMI=Off、Redfish=On、實際電源=Off")
+
+    def test_actual_power_alone_not_reached_fails(self):
+        """IPMI 和 Redfish 都說 Off，但主機其實還開著。"""
+        self.assert_one_side_fails("power", "IPMI=Off、Redfish=Off、實際電源=On")
+
+    def assert_one_side_fails(self, side, text):
+        lab = Lab()
+        lab.override = lambda t: {**dict(ipmi=Off, redfish=Off, power=Off), side: On}
+        r = self.wait_off(lab)
+        self.assertEqual((r.status, r.duration), (FAIL, 15.0))
+        self.assertIn(text, r.reason)
+        self.assertEqual(r.actual, text)
+
     def test_transition_and_na_are_not_converged(self):
         for value in (Tr, NA):
             with self.subTest(value):
@@ -549,6 +567,22 @@ class StartStateTests(unittest.TestCase):
         self.assertIs(r.status, BLOCKED)
         self.assertIn("IPMI=On", r.reason)
 
+    def test_start_state_ipmi_alone_differs(self):
+        self.assert_one_side_blocks("ipmi", "IPMI=On、Redfish=Off、實際電源=Off")
+
+    def test_start_state_redfish_alone_differs(self):
+        self.assert_one_side_blocks("redfish", "IPMI=Off、Redfish=On、實際電源=Off")
+
+    def test_start_state_actual_power_alone_differs(self):
+        self.assert_one_side_blocks("power", "IPMI=Off、Redfish=Off、實際電源=On")
+
+    def assert_one_side_blocks(self, side, text):
+        lab = Lab(Off)
+        lab.override = lambda t: {side: On}
+        r, seen = self.run_one(lab, Off)
+        self.assertEqual((r.status, seen, lab.t), (BLOCKED, [], 30.0))
+        self.assertIn(text, r.reason)
+
     def test_http_error_or_no_response_is_blocked(self):
         lab = Lab(Off)
         lab.reset_code = 500
@@ -573,6 +607,41 @@ class StartStateTests(unittest.TestCase):
         lab.board.hold_post()
         lab.run(sc(lambda ctx: None, "t1", "t2", start=On), ok("t3"))
         self.assertEqual(lab.statuses(), [BLOCKED, BLOCKED, PASS])
+
+
+class LabelTests(unittest.TestCase):
+    """check 之外送的指令要歸到哪個測項。"""
+
+    def test_label_outside_check_then_restored(self):
+        lab, seen = Lab(), []
+
+        def run(ctx):
+            def note():
+                seen.append(lab.runner.current_test)
+            note()
+            with ctx.label("t2"):
+                note()
+                with ctx.check("t1"):   # check 優先
+                    note()
+                note()
+            note()
+            try:
+                with ctx.label("t2"):
+                    raise ValueError
+            except ValueError:
+                note()
+            with ctx.check("t2"):
+                pass
+        lab.run(sc(run, "t1", "t2"))
+        self.assertEqual(seen, ["", "t2", "t1", "t2", "", ""])
+
+    def test_undeclared_name_is_tool_error(self):
+        lab = Lab()
+
+        def run(ctx):
+            with ctx.label("other"):
+                pass
+        self.assertIn("工具錯誤", lab.run(sc(run))["t1"].reason)
 
 
 class ResultTests(unittest.TestCase):
