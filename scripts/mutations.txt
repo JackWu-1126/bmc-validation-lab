@@ -40,3 +40,12 @@ FRU checksum錯|bmclab/fru.py|s/return (-sum(data)) \& 0xFF/return (-sum(data) +
 訊號不延後|bmclab/qemu.py|s/previous\[s\] = signal.signal(s, hold)/previous[s] = signal.getsignal(s)/  ## expect: test_區塊內延後_離開才處理
 QEMU輸出改用PIPE|bmclab/qemu.py|s/stdout=self._log,/stdout=subprocess.PIPE,/  ## expect: test_提早結束拿得到錯誤訊息
 映像檔改用硬連結|bmclab/qemu.py|s/shutil.copyfile(original, self.image_copy)/os.link(original, self.image_copy)/  ## expect: test_建立複製和刪除
+縮減門檻失效|bmclab/report.py|s/^BUCKET_THRESHOLD = 2000/BUCKET_THRESHOLD = 2500/  ## expect: test_every_round_drawn_when_under_threshold
+控制字元不清除|bmclab/report.py|s/return _XML_BAD.sub("?", str(s))/return str(s)/  ## expect: test_control_chars_replaced
+報告不做 HTML 跳脫|bmclab/report.py|s/t = html.escape(_clean(s), quote=True)/t = _clean(s)/  ## expect: test_escape_after_redaction_and_no_raw_markup
+已知發現沒有前綴|bmclab/report.py|s/msg = f"\[已知發現 {r.kf or '?'}\] {msg}"/msg = msg/  ## expect: test_failure_prefix_and_other_statuses
+最慢 10 輪排反|bmclab/report.py|s/key=lambda r: (-r.duration, r.seq))\[:SLOWEST_N\]/key=lambda r: (r.duration, r.seq))[:SLOWEST_N]/  ## expect: test_bucketed_and_slowest_kept
+表格截斷少留一列|bmclab/report.py|s/^TABLE_TAIL = 15/TABLE_TAIL = 14/  ## expect: test_over_30_rows_keeps_first_and_last_15
+外部字樣不改寫|bmclab/report.py|s/^    t = _NEUTRAL_SRC.sub.*$/    pass/  ## expect: test_no_external_resources_even_if_user_text_has_them
+no_data 也算不一致|bmclab/report.py|s/if any(w.kind is WindowKind.MISMATCH/if any(True/  ## expect: test_no_data_window_not_counted
+寫檔失敗擋住其他檔案|bmclab/report.py|s/^        except Exception as e:  # noqa: BLE001$/        except ZeroDivisionError as e:/  ## expect: test_one_file_failure_does_not_stop_others
