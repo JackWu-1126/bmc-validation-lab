@@ -1,3 +1,3 @@
 # 每行一項故意的破壞，用來確認 verify.sh 真的會失敗。
 # 格式：名稱|檔案|sed 表達式
-# 例如：off by one|src/math.py|s/a + b/a + b + 1/
+exit code 3 改成 0|bmclab/types.py|s/return 3/return 0/  ## expect: test_known_only_is_3
