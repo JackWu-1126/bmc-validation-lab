@@ -1,0 +1,6 @@
+# 複製成 bmclab.local.toml（不進 git）再改。環境變數 BMCLAB_USER、BMCLAB_PASSWORD 優先於這個檔案。
+# 下面是 OpenBMC 的預設帳密，只在這個範例裡出現。
+
+[bmc]
+user = "root"
+password = "0penBmc"

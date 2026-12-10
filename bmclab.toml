@@ -1,0 +1,18 @@
+# bmclab 的設定（進 git，不放密碼）。帳密放 bmclab.local.toml 或環境變數，見 bmclab.local.example.toml。
+
+[image]
+# 映像檔放在 WSL 的這個資料夾；QEMU 的執行目錄（run-<pid>）也建在這裡（不能放 /mnt/c，不支援 unix socket）。
+dir = "~/.local/share/bmc-lab"
+name = "obmc-phosphor-image-e3c246d4i.static.mtd"
+sha256 = "d58b9b1a95b9655197928b8aacc7b8ac615b8ac59bdc82036fbd7bb8f6607b1d"
+# Jenkins 只保留最新建置，這個網址之後會失效。
+url = "https://jenkins.openbmc.org/job/latest-master/label=docker-builder,target=e3c246d4i/lastSuccessfulBuild/artifact/openbmc/build/tmp/deploy/images/e3c246d4i/obmc-phosphor-image-e3c246d4i-20261209025132.static.mtd"
+
+[ports]
+# 只綁 127.0.0.1
+https = 2443  # TCP，轉發到 BMC 的 443
+ipmi = 2623   # UDP，轉發到 BMC 的 623
+
+[known_findings.KF-1]
+test = "fault_pwrok_drop_event_logged"
+finding = "power_loss_not_logged"
