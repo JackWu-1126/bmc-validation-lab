@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# 啟用方式：git config core.hooksPath .githooks
+exec bash scripts/verify.sh

@@ -1,0 +1,7 @@
+.claude/worktrees/
+.claude/progress.md
+.claude/reports/
+reports/
+*.mtd
+*.log
+__pycache__/

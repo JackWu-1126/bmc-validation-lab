@@ -1,0 +1,4 @@
+# Windows 的 autocrlf 會把腳本轉成 CRLF。Git Bash 還能跑，但 Linux、WSL 和 CI 的 bash 會出錯
+*.sh text eol=lf
+.githooks/* text eol=lf
+scripts/*.txt text eol=lf
