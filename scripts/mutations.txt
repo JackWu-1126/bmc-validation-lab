@@ -8,3 +8,10 @@ exit code 3 改成 0|bmclab/types.py|s/return 3/return 0/  ## expect: test_known
 掉電不是fault|bmclab/board.py|s/self._power_off("fault", force_write=True)/self._power_off("soft", force_write=True)/  ## expect: test_drop_pwrok_產生_fault_關機
 hold_post無效|bmclab/board.py|s/if not self._on or self._held:/if not self._on:/  ## expect: test_hold_post_不完成_release_後完成
 stop不關socket|bmclab/board.py|s/                self._qmp.close()   # 卡在/                pass   # 卡在/  ## expect: test_stop_卡住的執行緒會關_socket_且可重複呼叫
+Redactor 失效|bmclab/redact.py|s/            text = text.replace(v, MASK)/            pass/  ## expect: test_plain_text
+Journal 不過濾基準之前的紀錄|bmclab/clients.py|s/if mark.position < 0 or (boot_id == mark.boot_id and seq > mark.seq):/if True:/  ## expect: test_other_boot_and_lower_seq_filtered
+Journal 輪替不偵測|bmclab/clients.py|s/        raise JournalRotated("Journal 已輪替，無法判斷")/        return []/  ## expect: test_mark_rotated_out_raises
+電源指令自動重送|bmclab/clients.py|s/^        _, text = self._run_checked(\["chassis", "power", op\])/        self._run_checked(["chassis", "power", op]); _, text = self._run_checked(["chassis", "power", op])/  ## expect: test_power_ops_sent_once_on_success_and_on_rejection
+ipmitool 不判 RAKP|bmclab/clients.py|s/        if _RAKP_INVALID in text:/        if False:/  ## expect: test_rakp_invalid_is_rejected_false
+Redfish 跟隨轉址|bmclab/clients.py|s/        return None  # 不轉址.*/        return super().redirect_request(*args, **kwargs)/  ## expect: test_redirect_not_followed
+SEL 不重讀 0xcb|bmclab/clients.py|s/            except _SelListChanged:/            except ZeroDivisionError:/  ## expect: test_cb_midway_reread_then_ok

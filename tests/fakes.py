@@ -282,6 +282,10 @@ class FakeIpmi(_Recorder):
         self._enter("sel_entries")
         return list(self.sel)
 
+    def sel_last_id(self) -> Optional[int]:
+        self._enter("sel_last_id")
+        return self.sel[-1].record_id if self.sel else None
+
     def mc_info(self) -> str:
         self._enter("mc_info")
         return self.mc_info_text

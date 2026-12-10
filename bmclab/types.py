@@ -16,7 +16,7 @@ class State(enum.StrEnum):
     """一方回報的電源（或腳位）狀態。"""
     On = "On"
     Off = "Off"
-    Transition = "Transition"  # 轉換中（例如 Redfish 的 PoweredOn／PoweringOff）
+    Transition = "Transition"  # 轉換中（例如 Redfish 的 PoweringOn／PoweringOff）
     NA = "NA"                  # 這一輪拿不到值（逾時、連不上、遲到被丟棄）
 
 
@@ -352,6 +352,9 @@ class Ipmi(Protocol):
         """chassis power <op>（on／off／soft／reset／cycle），回傳輸出文字。不自動重送。"""
         ...
     def sel_entries(self) -> list[SelEntry]: ...
+    def sel_last_id(self) -> Optional[int]:
+        """最後一筆 SEL 的紀錄編號；清單是空的回 None。"""
+        ...
     def mc_info(self) -> str:
         """mc info 的輸出文字。"""
         ...
