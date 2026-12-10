@@ -49,3 +49,30 @@ QEMU輸出改用PIPE|bmclab/qemu.py|s/stdout=self._log,/stdout=subprocess.PIPE,/
 外部字樣不改寫|bmclab/report.py|s/^    t = _NEUTRAL_SRC.sub.*$/    pass/  ## expect: test_no_external_resources_even_if_user_text_has_them
 no_data 也算不一致|bmclab/report.py|s/if any(w.kind is WindowKind.MISMATCH/if any(True/  ## expect: test_no_data_window_not_counted
 寫檔失敗擋住其他檔案|bmclab/report.py|s/^        except Exception as e:  # noqa: BLE001$/        except ZeroDivisionError as e:/  ## expect: test_one_file_failure_does_not_stop_others
+AC-10 不檢查 reset_pulse|bmclab/cases/power.py|s/return True if idx >= 0 and _first(evs\[idx + 1:\], EventKind.POST_COMPLETE) else None/return True/  ## expect: test_no_reset_pulse_fails
+AC-10 不檢查 reset_pulse 次數|bmclab/cases/power.py|s/if pulses != 1:/if False:/  ## expect: test_two_pulses_fail
+AC-10 不看電源全程|bmclab/cases/power.py|s/            if offs:/            if False:/  ## expect: test_actual_power_dropped_fails_even_if_pulse_and_post_seen
+AC-20 不看電源全程|bmclab/cases/info.py|s/if offs or ctx.board.snapshot().power is not State.On:/if False:/  ## expect: test_denied_but_power_dropped_anyway_fails
+AC-20 唯讀 Reset 被接受也算過|bmclab/cases/info.py|s/if code not in (401, 403):/if False:/  ## expect: test_reset_accepted_fails
+AC-29 測完不設回溫度|bmclab/cases/sensor.py|s/ctx.defer(lambda: ctx.board.set_temperature(NORMAL_C))/pass/  ## expect: test_all_pass_and_restored
+AC-29 normal 不比讀值|bmclab/cases/sensor.py|s/return not compare_reading or/return True or/  ## expect: test_normal_compares_reading_not_just_health
+壓力失敗後不繼續|bmclab/cases/stress.py|s/            failed.append(f"第 {i} 次：{stat.reason}")/            failed.append(f"第 {i} 次：{stat.reason}"); break/  ## expect: test_failure_then_back_to_on_and_continue
+壓力失敗後不帶回 On|bmclab/cases/stress.py|s/ctx.ensure_power(State.On)   # 帶回 On 再繼續下一次/pass/  ## expect: test_failure_then_back_to_on_and_continue
+AC-11 重新通電上限放寬|bmclab/cases/power.py|s/^CYCLE_ON_S = 30.0/CYCLE_ON_S = 300.0/  ## expect: test_on_after_29_passes_31_fails
+IPMI 拒絕文字不判失敗|bmclab/cases/power.py|s/if _IPMI_OK_MARK not in text:/if False:/  ## expect: test_ipmi_rejected_returns_text_not_exception
+AC-7 不看 POST 完成|bmclab/cases/power.py|s/            if post:/            if False:/  ## expect: test_ac7_post_never_completes_fails
+AC-15 沒扣 CPU 告警|bmclab/sel.py|s/deducted = match_cpu_alerts(baseline, new, journal)/deducted = []/  ## expect: test_same_second_is_deducted
+AC-15 扣太多|bmclab/sel.py|s/return len(new) > len(deducted)/return bool(new) and not deducted/  ## expect: test_two_sel_one_alert_keeps_one
+AC-15 舊告警拿去扣新 SEL|bmclab/sel.py|s/^    _pair(baseline, alerts)$/    pass/  ## expect: test_old_alert_goes_to_its_own_old_sel
+AC-15 不看 SEL 內容就扣|bmclab/sel.py|s/ for s in sels if is_generic(s))/ for s in sels)/  ## expect: test_other_content_is_never_deducted
+AC-15 沒讀完也給 finding|bmclab/cases/fault.py|s/raise CheckBlocked("；".join(errors))/pass/  ## expect: test_sel_timeout_three_times_is_blocked
+AC-15 截止點之後也算|bmclab/cases/fault.py|s/now\[:ids.index(last_id) + 1\]/now/  ## expect: test_sel_after_cutoff_is_ignored
+AC-15 期間 BMC 重置沒發現|bmclab/cases/fault.py|s/if _has(ctx.board.events_since(base.t), EventKind.QEMU_RESET):/if False:/  ## expect: test_bmc_reset_meanwhile_is_blocked
+AC-15 不等 15 秒|bmclab/cases/fault.py|s/^LOG_WAIT_S = 15.0/LOG_WAIT_S = 1.0/  ## expect: test_nothing_new_is_known_finding
+AC-16 放行後沒出現也通過|bmclab/cases/fault.py|s/if not ctx.passed(RELEASE_COMPLETE):/if False:/  ## expect: test_never_appears_fails_both
+AC-16 卡住時出現也通過|bmclab/cases/fault.py|s/^        if early:/        if False:/  ## expect: test_appears_while_held_fails_incomplete
+AC-16 沒登記放行|bmclab/cases/fault.py|s/^    ctx.defer(ctx.board.release_post)/    pass/  ## expect: test_power_on_failure_blocks_the_rest
+AC-17 重置前就算恢復|bmclab/cases/fault.py|s/if r.start >= end and not bmc_na(r)), None)/if not bmc_na(r)), None)/  ## expect: test_responding_before_reset_is_not_recovery
+AC-17 斷電沒發現|bmclab/cases/fault.py|s/^        if off is not None:/        if False:/  ## expect: test_power_off_during_reset_fails_maintained
+AC-17 期間仍判失聯|bmclab/cases/fault.py|s/    with ctx.poller.expected_outage():/    if True:/  ## expect: ResetTests.test_normal
+AC-17 上限太長|bmclab/cases/fault.py|s/^RECOVER_LIMIT_S = 300.0/RECOVER_LIMIT_S = 400.0/  ## expect: test_over_300_seconds_fails_even_while_na
