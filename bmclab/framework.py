@@ -461,10 +461,7 @@ class Runner:
             reason = "被 Ctrl+C 中斷"
             return Outcome.INTERRUPTED
         finally:
-            try:
-                self._drain()
-            except KeyboardInterrupt:
-                self._drain()  # 清理做到一半被中斷：第二次起的訊號由 session 忽略，這次會跑完
+            self._drain()  # 補跑被 Ctrl+C 打斷的清理；第二次起的訊號由 session 忽略
             self.block_all(reason)
 
     def _run_all(self) -> None:
