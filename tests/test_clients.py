@@ -153,6 +153,15 @@ class IpmiBasicTest(IpmiBase):
             c.chassis("reset")
         self.assertEqual(len(runner.calls), 1)
 
+    def test_power_ops_sent_once_on_success_and_on_rejection(self):
+        for reply in ((0, "Chassis Power Control: Up/On
+", ""),
+                      (1, "", "Unable to send RAW command (rsp=0xd5): not supported
+")):
+            c, runner, *_ = self.client(lambda cmd, env, reply=reply: reply)
+            c.chassis("cycle")
+            self.assertEqual(len(runner.calls), 1)
+
     def test_chassis_rejected_by_bmc_returns_text_not_transport_error(self):
         msg = "Unable to send RAW command (rsp=0xd5): Command not supported in present state\n"
         c, *_ = self.client(lambda cmd, env: (1, "", msg))
