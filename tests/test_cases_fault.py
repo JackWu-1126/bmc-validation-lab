@@ -111,6 +111,12 @@ class PwrokTests(unittest.TestCase):
     def journal_reads(self):
         return len(self.lab.journal.calls_of("read_since"))
 
+    def test_no_power_command_is_sent(self):
+        """AC-15：掉電不是任何 BMC 指令造成的。"""
+        self.run15()
+        self.assertEqual(self.lab.ipmi.calls_of("chassis"), [])
+        self.assertEqual({c[0] for c in self.lab.redfish.calls} - {"get"}, set())
+
     # --- 沒有新增
     def test_nothing_new_is_known_finding(self):
         self.assert_kf1()

@@ -250,6 +250,18 @@ class LiveSourceTests(unittest.TestCase):
         self.assertEqual(r.raw, {"ipmi": "On", "redfish": "On", "power": "On", "pwrok": "On"})
         self.assertGreaterEqual(r.end, r.start)
 
+    def test_each_value_comes_from_its_own_source(self):
+        """四個值輪流只有一個是 On，拿錯來源就會對不上。"""
+        for side in ("ipmi", "redfish", "power", "pwrok"):
+            with self.subTest(side):
+                want = {k: On if k == side else Off for k in ("ipmi", "redfish", "power", "pwrok")}
+                board = FakeBoard(FakeClock(), power=want["power"])
+                board._pwrok = want["pwrok"] is On
+                redfish = FakeRedfish({SYS: (200, {"PowerState": str(want["redfish"])})})
+                r = self.make(FakeIpmi(power=want["ipmi"]), redfish, board=board).read(0)
+                self.assertEqual({k: getattr(r, k) for k in want}, want)
+                self.assertEqual(r.raw, {k: str(v) for k, v in want.items()})
+
     def test_sources_are_queried_in_parallel(self):
         barrier = threading.Barrier(2, timeout=3)
         ipmi = FakeIpmi(power=lambda: (barrier.wait(), On)[1])

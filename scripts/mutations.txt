@@ -1,128 +1,138 @@
 # 每行一項故意的破壞，用來確認 verify.sh 真的會失敗。
 # 格式：名稱|檔案|sed 表達式
-exit code 3 改成 0|bmclab/types.py|s/return 3/return 0/  ## expect: test_known_only_is_3
-保護期提早結束|bmclab/board.py|s/if (val >> PSOUT_DIR_BIT) \& 1 and (val >> RESET_DIR_BIT) \& 1:/if True:/  ## expect: test_方向變輸出才結束保護期
-強制關機門檻失效|bmclab/board.py|s/now - self._press_start > self._force_hold/now - self._press_start > 99999/  ## expect: test_按住超過4秒強制關機_放開不算按鍵
-重置後讀值沒丟|bmclab/board.py|s/                return   # 重置後的低電位不是按鍵：丟掉這一圈的讀值/                pass/  ## expect: test_重置事件夾在回應前_這一圈的低電位不算按鍵
-重置不清按鍵計時|bmclab/board.py|/def _enter_guard/,/self._put(PSOUT/ s/self._press_start = None/pass/  ## expect: test_重置清掉進行中的按鍵計時
-掉電不是fault|bmclab/board.py|s/self._power_off("fault", force_write=True)/self._power_off("soft", force_write=True)/  ## expect: test_drop_pwrok_產生_fault_關機
-hold_post無效|bmclab/board.py|s/if not self._on or self._held:/if not self._on:/  ## expect: test_hold_post_不完成_release_後完成
-stop不關socket|bmclab/board.py|s/                self._qmp.close()   # 卡在/                pass   # 卡在/  ## expect: test_stop_卡住的執行緒會關_socket_且可重複呼叫
-Redactor 失效|bmclab/redact.py|s/            text = text.replace(v, MASK)/            pass/  ## expect: test_plain_text
-Journal 不過濾基準之前的紀錄|bmclab/clients.py|s/if mark.position < 0 or (boot_id == mark.boot_id and seq > mark.seq):/if True:/  ## expect: test_other_boot_and_lower_seq_filtered
-Journal 輪替不偵測|bmclab/clients.py|s/        raise JournalRotated("Journal 已輪替，無法判斷")/        return []/  ## expect: test_mark_rotated_out_raises
-電源指令自動重送|bmclab/clients.py|s/^        _, text = self._run_checked(\["chassis", "power", op\])/        self._run_checked(["chassis", "power", op]); _, text = self._run_checked(["chassis", "power", op])/  ## expect: test_power_ops_sent_once_on_success_and_on_rejection
-ipmitool 不判 RAKP|bmclab/clients.py|s/        if _RAKP_INVALID in text:/        if False:/  ## expect: test_rakp_invalid_is_rejected_false
-Redfish 跟隨轉址|bmclab/clients.py|s/        return None  # 不轉址.*/        return super().redirect_request(*args, **kwargs)/  ## expect: test_redirect_not_followed
-SEL 不重讀 0xcb|bmclab/clients.py|s/            except _SelListChanged:/            except ZeroDivisionError:/  ## expect: test_cb_midway_reread_then_ok
-收斂逾時改成永遠通過|bmclab/framework.py|s/raise WaitTimeout(/return WaitTimeout(/  ## expect: test_timeout_fails_naming_side_and_value
-失聯改成失敗|bmclab/framework.py|s/raise BmcLost(f"BMC 失聯：{/raise CheckFailed(f"BMC 失聯：{/  ## expect: test_outage_from_second_2_or_8_is_blocked
-遲到的值沒丟棄|bmclab/poller.py|s/if seq == self._open_seq:/if True:/  ## expect: test_late_value_is_dropped
-已知發現不看 sha256|bmclab/framework.py|s/ and sha_ok:/:/  ## expect: test_sha_mismatch_is_plain_failure
-已知發現不看發現代碼|bmclab/framework.py|s/ and result.finding == kf.finding//  ## expect: test_failure_without_finding_is_plain_failure
-同情境失敗後不繼續|bmclab/framework.py|s/self._finish(check, Status.FAIL, e)  # 記下後繼續/raise/  ## expect: test_failure_continues_in_scenario_and_next
-失敗後不繼續下一個情境|bmclab/framework.py|s/self._run_scenario(scenario)/&; break/  ## expect: test_failure_continues_in_scenario_and_next
-清理沒有執行|bmclab/framework.py|s/self.deferred\[i\]()  # 執行清理/pass/  ## expect: test_defer_runs_in_reverse_for_every_outcome
-Ctrl+C 打斷的清理沒補跑|bmclab/framework.py|s/self._drain()  # 補跑.*/pass/  ## expect: test_ctrl_c_during_defer
-到期限遇到 NA 直接判失敗|bmclab/framework.py|s/ and not (latest is not None and bmc_na(latest))//  ## expect: test_outage_from_second_2_or_8_is_blocked
-離開停用區塊沒重新啟用失聯|bmclab/poller.py|s/self._outages -= 1/pass/  ## expect: test_expected_outage_reenabled
-採計送出之前的輪次|bmclab/framework.py|s/self.poller.rounds_since(since)/self.poller.rounds()/  ## expect: test_only_rounds_after_since_count
-前一個請求沒回來仍送新的|bmclab/poller.py|s/ if job is None\]/]/  ## expect: test_stuck_source_does_not_delay
-失聯不等恢復|bmclab/framework.py|s/^RECOVER_S = 180.0/RECOVER_S = 0.0/  ## expect: test_recovery_within_180_seconds_continues
-TCP前置檢查不用REUSEADDR|bmclab/preflight.py|s/s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)/pass/  ## expect: test_TCP的TIME_WAIT不誤報
-壓力次數上限放寬|bmclab/preflight.py|s/CYCLES_MAX = 1000/CYCLES_MAX = 100000/  ## expect: test_不合法值
-UDP埠轉發不綁本機|bmclab/qemu.py|s/hostfwd=udp:127.0.0.1:/hostfwd=udp::/  ## expect: test_埠轉發只綁127_0_0_1
-sha不符沒有偵測|bmclab/preflight.py|s/sha_ok = sha == config.image_sha256/sha_ok = True/  ## expect: test_sha不符只警告不擋
-QEMU不開新session|bmclab/qemu.py|s/start_new_session=True/start_new_session=False/  ## expect: test_start_new_session
-沒建立也刪目錄|bmclab/qemu.py|s/if not self._created:/if False:/  ## expect: test_沒建立過就不刪
-FRU checksum錯|bmclab/fru.py|s/return (-sum(data)) \& 0xFF/return (-sum(data) + 1) \& 0xFF/  ## expect: test_每區checksum為零
-環境變數不優先|bmclab/config.py|s/env.get(ENV_USER) or bmc.get("user")/bmc.get("user") or env.get(ENV_USER)/  ## expect: test_環境變數優先於本機檔
-訊號不延後|bmclab/qemu.py|s/previous\[s\] = signal.signal(s, hold)/previous[s] = signal.getsignal(s)/  ## expect: test_區塊內延後_離開才處理
-QEMU輸出改用PIPE|bmclab/qemu.py|s/stdout=self._log,/stdout=subprocess.PIPE,/  ## expect: test_提早結束拿得到錯誤訊息
-映像檔改用硬連結|bmclab/qemu.py|s/shutil.copyfile(original, self.image_copy)/os.link(original, self.image_copy)/  ## expect: test_建立複製和刪除
-縮減門檻失效|bmclab/report.py|s/^BUCKET_THRESHOLD = 2000/BUCKET_THRESHOLD = 2500/  ## expect: test_every_round_drawn_when_under_threshold
-控制字元不清除|bmclab/report.py|s/return _XML_BAD.sub("?", str(s))/return str(s)/  ## expect: test_control_chars_replaced
-報告不做 HTML 跳脫|bmclab/report.py|s/t = html.escape(_clean(s), quote=True)/t = _clean(s)/  ## expect: test_escape_after_redaction_and_no_raw_markup
-已知發現沒有前綴|bmclab/report.py|s/msg = f"\[已知發現 {r.kf or '?'}\] {msg}"/msg = msg/  ## expect: test_failure_prefix_and_other_statuses
-最慢 10 輪排反|bmclab/report.py|s/key=lambda r: (-r.duration, r.seq))\[:SLOWEST_N\]/key=lambda r: (r.duration, r.seq))[:SLOWEST_N]/  ## expect: test_bucketed_and_slowest_kept
-表格截斷少留一列|bmclab/report.py|s/^TABLE_TAIL = 15/TABLE_TAIL = 14/  ## expect: test_over_30_rows_keeps_first_and_last_15
-外部字樣不改寫|bmclab/report.py|s/^    t = _NEUTRAL_SRC.sub.*$/    pass/  ## expect: test_no_external_resources_even_if_user_text_has_them
-no_data 也算不一致|bmclab/report.py|s/if any(w.kind is WindowKind.MISMATCH/if any(True/  ## expect: test_no_data_window_not_counted
-寫檔失敗擋住其他檔案|bmclab/report.py|s/^        except Exception as e:  # noqa: BLE001$/        except ZeroDivisionError as e:/  ## expect: test_one_file_failure_does_not_stop_others
-AC-10 不檢查 reset_pulse|bmclab/cases/power.py|s/return True if idx >= 0 and _first(evs\[idx + 1:\], EventKind.POST_COMPLETE) else None/return True/  ## expect: test_no_reset_pulse_fails
-AC-10 不檢查 reset_pulse 次數|bmclab/cases/power.py|s/if pulses != 1:/if False:/  ## expect: test_two_pulses_fail
-AC-10 不看電源全程|bmclab/cases/power.py|s/            if offs:/            if False:/  ## expect: test_actual_power_dropped_fails_even_if_pulse_and_post_seen
-AC-20 不看電源全程|bmclab/cases/info.py|s/if offs or ctx.board.snapshot().power is not State.On:/if False:/  ## expect: test_denied_but_power_dropped_anyway_fails
-AC-20 唯讀 Reset 被接受也算過|bmclab/cases/info.py|s/if code not in (401, 403):/if False:/  ## expect: test_reset_accepted_fails
-AC-29 測完不設回溫度|bmclab/cases/sensor.py|s/ctx.defer(lambda: ctx.board.set_temperature(NORMAL_C))/pass/  ## expect: test_all_pass_and_restored
-AC-29 normal 不比讀值|bmclab/cases/sensor.py|s/return not compare_reading or/return True or/  ## expect: test_normal_compares_reading_not_just_health
-壓力失敗後不繼續|bmclab/cases/stress.py|s/            failed.append(f"第 {i} 次：{stat.reason}")/            failed.append(f"第 {i} 次：{stat.reason}"); break/  ## expect: test_failure_then_back_to_on_and_continue
-壓力失敗後不帶回 On|bmclab/cases/stress.py|s/ctx.ensure_power(State.On)   # 帶回 On 再繼續下一次/pass/  ## expect: test_failure_then_back_to_on_and_continue
-AC-11 重新通電上限放寬|bmclab/cases/power.py|s/^CYCLE_ON_S = 30.0/CYCLE_ON_S = 300.0/  ## expect: test_on_after_29_passes_31_fails
-IPMI 拒絕文字不判失敗|bmclab/cases/power.py|s/if _IPMI_OK_MARK not in text:/if False:/  ## expect: test_ipmi_rejected_returns_text_not_exception
-AC-7 不看 POST 完成|bmclab/cases/power.py|s/            if post:/            if False:/  ## expect: test_ac7_post_never_completes_fails
-AC-15 沒扣 CPU 告警|bmclab/sel.py|s/deducted = match_cpu_alerts(baseline, new, journal)/deducted = []/  ## expect: test_same_second_is_deducted
-AC-15 扣太多|bmclab/sel.py|s/return len(new) > len(deducted)/return bool(new) and not deducted/  ## expect: test_two_sel_one_alert_keeps_one
-AC-15 舊告警拿去扣新 SEL|bmclab/sel.py|s/^    _pair(baseline, alerts)$/    pass/  ## expect: test_old_alert_goes_to_its_own_old_sel
-AC-15 不看 SEL 內容就扣|bmclab/sel.py|s/ for s in sels if is_generic(s))/ for s in sels)/  ## expect: test_other_content_is_never_deducted
-AC-15 沒讀完也給 finding|bmclab/cases/fault.py|s/raise CheckBlocked("；".join(errors))/pass/  ## expect: test_sel_timeout_three_times_is_blocked
-AC-15 截止點之後也算|bmclab/cases/fault.py|s/now\[:ids.index(last_id) + 1\]/now/  ## expect: test_sel_after_cutoff_is_ignored
-AC-15 期間 BMC 重置沒發現|bmclab/cases/fault.py|s/if _has(ctx.board.events_since(base.t), EventKind.QEMU_RESET):/if False:/  ## expect: test_bmc_reset_meanwhile_is_blocked
-AC-15 不等 15 秒|bmclab/cases/fault.py|s/^LOG_WAIT_S = 15.0/LOG_WAIT_S = 1.0/  ## expect: test_nothing_new_is_known_finding
-AC-16 放行後沒出現也通過|bmclab/cases/fault.py|s/if not ctx.passed(RELEASE_COMPLETE):/if False:/  ## expect: test_never_appears_fails_both
-AC-16 卡住時出現也通過|bmclab/cases/fault.py|s/^        if early:/        if False:/  ## expect: test_appears_while_held_fails_incomplete
-AC-16 沒登記放行|bmclab/cases/fault.py|s/^    ctx.defer(ctx.board.release_post)/    pass/  ## expect: test_power_on_failure_blocks_the_rest
-AC-17 重置前就算恢復|bmclab/cases/fault.py|s/if r.start >= end and not bmc_na(r)), None)/if not bmc_na(r)), None)/  ## expect: test_responding_before_reset_is_not_recovery
-AC-17 斷電沒發現|bmclab/cases/fault.py|s/^        if off is not None:/        if False:/  ## expect: test_power_off_during_reset_fails_maintained
-AC-17 期間仍判失聯|bmclab/cases/fault.py|s/    with ctx.poller.expected_outage():/    if True:/  ## expect: ResetTests.test_normal
-AC-17 上限太長|bmclab/cases/fault.py|s/^RECOVER_LIMIT_S = 300.0/RECOVER_LIMIT_S = 400.0/  ## expect: test_over_300_seconds_fails_even_while_na
-強制關機後立刻放開吃掉下一次按鍵|bmclab/board.py|s/self._forced = False   # 強制關機後放開.*/pass/  ## expect: test_強制關機後立刻放開_下一次按鍵照算
-主控台 log 沒遮蔽密碼|bmclab/session.py|s/target.write_text(self.redactor.redact(text)/target.write_text(text/  ## expect: test_no_password_anywhere
-命令列輸出沒遮蔽密碼|bmclab/session.py|s/self._out(self.redactor.redact(text))/self._out(text)/  ## expect: test_no_password_anywhere
-警告沒遮蔽密碼|bmclab/session.py|s/\[self.redactor.redact(w) for w in self.warnings\]/list(self.warnings)/  ## expect: test_warnings_are_redacted
-not_ready 沒回 2|bmclab/session.py|s/return Outcome.NOT_READY/return Outcome.COMPLETED/  ## expect: test_not_ready
-QEMU 沒停|bmclab/session.py|s/self._guarded("停止 QEMU", self._stop_qemu)/pass/  ## expect: test_board_stuck_still_stops_qemu
-失敗沒反映在 exit code|bmclab/session.py|s/return 1 if errors and code in (0, 3) else code/return 0/  ## expect: test_failure_continues_and_exit_1
-報告沒寫成功仍回正常|bmclab/session.py|s/return 1 if errors and code in (0, 3) else code/return code/  ## expect: test_report_write_error_is_printed_and_not_success
-命令列沒傳回 exit code|bmclab/__main__.py|s/^    sys.exit(main())/    main()/  ## expect: test_process_exit_code
-中斷沒反映在 exit code|bmclab/session.py|s/outcome = Outcome.INTERRUPTED$/pass/  ## expect: test_ctrl_c_during_boot
-第二次訊號沒忽略|bmclab/session.py|s/if self.received or not self._armed:/if not self._armed:/  ## expect: test_second_ctrl_c_during_scenario_cleanup
-清理期間的訊號沒忽略|bmclab/session.py|s/^        self._armed = False$/        pass/;s/signal.signal(num, signal.SIG_IGN)/pass/  ## expect: test_signals_during_cleanup_ignored
-開機被中斷時沒補測項|bmclab/session.py|s/runner = self.runner or self._make_runner() .*/runner = self.runner; assert runner/  ## expect: test_ctrl_c_while_starting_qemu
-執行目錄沒刪|bmclab/session.py|s/self._guarded("刪除執行目錄", self.run_dir.remove)/pass/  ## expect: test_default_run_only_kf1
-sha 不符仍套用已知發現|bmclab/session.py|s/sha_ok=self.preflight.sha_ok, redactor/sha_ok=True, redactor/  ## expect: test_sha_mismatch
-已知發現沒帶入|bmclab/session.py|s/known_findings=self.config.known_findings.values()/known_findings=()/  ## expect: test_default_run_only_kf1
-報告沒設 mono_start|bmclab/session.py|s/, mono_start=self.mono_start)/)/  ## expect: test_default_run_only_kf1
-就緒只看 Redfish|bmclab/session.py|s/self.ipmi.power_status(READY_QUERY_S)/pass/  ## expect: test_only_one_side_is_not_ready
-指令沒標測項|bmclab/session.py|s/test = self.runner.current_test if self.runner else ""/test = ""/  ## expect: test_commands_labelled
-觀察項的指令沒標測項|bmclab/framework.py|s/if self.active else self._solo/if self.active else ""/  ## expect: test_commands_labelled
-測項順序不對|bmclab/session.py|s/\*info.SCENARIOS, \*sensor.SCENARIOS/*sensor.SCENARIOS, *info.SCENARIOS/  ## expect: test_scenario_order
-前置檢查失敗留下空資料夾|bmclab/__main__.py|s/path.rmdir()/pass/  ## expect: test_precondition_lists_everything_and_exits_2
-時間窗沒按測項切開|bmclab/report.py|s/samples = \[s for s in w.samples if .*/samples = list(w.samples)/  ## expect: test_window_is_split_by_test
-收斂不看實際電源|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.ipmi is r.redfish is state else None/  ## expect: FAIL: test_actual_power_alone_not_reached_fails
-收斂不看 IPMI|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.redfish is r.power is state else None/  ## expect: FAIL: test_ipmi_alone_not_reached_fails
-收斂不看 Redfish|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.ipmi is r.power is state else None/  ## expect: FAIL: test_redfish_alone_not_reached_fails
-起始狀態不看實際電源|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.ipmi is r.redfish is state/  ## expect: FAIL: test_start_state_actual_power_alone_differs
-起始狀態不看 IPMI|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.redfish is r.power is state/  ## expect: FAIL: test_start_state_ipmi_alone_differs
-起始狀態不看 Redfish|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.ipmi is r.power is state/  ## expect: FAIL: test_start_state_redfish_alone_differs
-GracefulShutdown 改送 ForceOff|bmclab/cases/power.py|s/redfish_sender(c, "GracefulShutdown")/redfish_sender(c, "ForceOff")/  ## expect: FAIL: test_redfish_tests_send_their_reset_type_only
-power_on_ipmi 改走 Redfish|bmclab/cases/power.py|s/ipmi_sender(c, "on")/redfish_sender(c, "On")/  ## expect: FAIL: test_ipmi_tests_send_their_chassis_command_only
-power_soft_ipmi 改送 off|bmclab/cases/power.py|s/ipmi_sender(c, "soft")/ipmi_sender(c, "off")/  ## expect: FAIL: test_ipmi_tests_send_their_chassis_command_only
-power_cycle_redfish 改走 IPMI|bmclab/cases/power.py|s/lambda c: redfish_sender(c, "PowerCycle")/lambda c: ipmi_sender(c, "cycle")/  ## expect: FAIL: test_redfish_tests_send_their_reset_type_only
-壓力測試改走 IPMI|bmclab/cases/stress.py|s/import CYCLE_EXPECTED, power_cycle_once, redfish_sender/import CYCLE_EXPECTED, power_cycle_once, ipmi_sender/;s/redfish_sender(ctx, "PowerCycle")/ipmi_sender(ctx, "cycle")/  ## expect: FAIL: test_sends_redfish_power_cycle_only
-PWROK 腳位沒有真的讀|bmclab/board.py|s/value = self._get(PWROK)/value = self._on/  ## expect: FAIL: test_腳位和實際電源不同時照腳位回報
-每圈沒讀 PWROK 腳位|bmclab/board.py|/^        self._check_post()$/,/^$/ s/self._read_pwrok()/pass/  ## expect: FAIL: test_腳位和實際電源不同時照腳位回報
-實際電源改看 PWROK 腳位|bmclab/board.py|s/power=State.On if self._on else/power=State.On if self._pwrok else/  ## expect: FAIL: test_腳位和實際電源不同時照腳位回報
-重置當下沒讀 PWROK 腳位|bmclab/board.py|s/self._read_pwrok()   # 寫回之前.*/pass/  ## expect: FAIL: test_重置當下的腳位記在事件裡_之後寫回
-check 之外的指令沒標測項|bmclab/framework.py|s/        runner.label = name/        pass/  ## expect: FAIL: test_commands_outside_check_are_labelled
-AC-15 基準沒標測項|bmclab/cases/fault.py|s/    with ctx.label(DROP_LOGGED):/    if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
-AC-16 卡住期間的讀取沒標測項|bmclab/cases/fault.py|s/with ctx.label(HOLD_INCOMPLETE):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
-建立唯讀帳號沒標測項|bmclab/cases/info.py|s/with ctx.label("auth_readonly_read"):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
-AC-15 證據沒列掉電前的 SEL|bmclab/cases/fault.py|s/c.evidence(f"掉電前的 SEL：.*/pass/  ## expect: FAIL: test_evidence_lists_before_and_after
-AC-15 證據沒列掉電後的 EventLog|bmclab/cases/fault.py|s/c.evidence(f"掉電後的 EventLog：.*/pass/  ## expect: FAIL: test_evidence_lists_before_and_after
-報告說 jsonl 有完整內容|bmclab/report.py|s/ 字元）"$/ 字元，完整內容見 commands.jsonl）"/  ## expect: FAIL: test_clipped_note_matches_what_is_logged
-單輪上限放寬|bmclab/poller.py|s/^ROUND_LIMIT = 0.9/ROUND_LIMIT = 1.5/  ## expect: FAIL: test_defaults_give_at_least_one_round_per_second
-輪詢間隔放寬|bmclab/poller.py|s/^ROUND_INTERVAL = 0.5/ROUND_INTERVAL = 2.0/  ## expect: FAIL: test_defaults_give_at_least_one_round_per_second
-觀察字樣重複|bmclab/report.py|s/r.title if r.title.startswith("觀察") else f"觀察：{r.title}"/f"觀察：{r.title}"/  ## expect: FAIL: test_observe_prefix_appears_once
-等溫度 sensor 就緒的讀取沒標測項|bmclab/cases/sensor.py|s/with ctx.label(SEGMENTS\[0\]\[0\]):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
-錯誤密碼前的基準沒標測項|bmclab/cases/info.py|s/with ctx.label("auth_valid_after_wrong_password"):/if True:/  ## expect: FAIL: test_commands_outside_check_are_labelled
+exit code 3 改成 0|bmclab/types.py|s/return 3/return 0/  ## expect: ^(FAIL|ERROR): .*test_known_only_is_3
+保護期提早結束|bmclab/board.py|s/if (val >> PSOUT_DIR_BIT) \& 1 and (val >> RESET_DIR_BIT) \& 1:/if True:/  ## expect: ^(FAIL|ERROR): .*test_方向變輸出才結束保護期
+強制關機門檻失效|bmclab/board.py|s/now - self._press_start > self._force_hold/now - self._press_start > 99999/  ## expect: ^(FAIL|ERROR): .*test_按住超過4秒強制關機_放開不算按鍵
+重置後讀值沒丟|bmclab/board.py|s/                return   # 重置後的低電位不是按鍵：丟掉這一圈的讀值/                pass/  ## expect: ^(FAIL|ERROR): .*test_重置事件夾在回應前_這一圈的低電位不算按鍵
+重置不清按鍵計時|bmclab/board.py|/def _enter_guard/,/self._put(PSOUT/ s/self._press_start = None/pass/  ## expect: ^(FAIL|ERROR): .*test_重置清掉進行中的按鍵計時
+掉電不是fault|bmclab/board.py|s/self._power_off("fault", force_write=True)/self._power_off("soft", force_write=True)/  ## expect: ^(FAIL|ERROR): .*test_drop_pwrok_產生_fault_關機
+hold_post無效|bmclab/board.py|s/if not self._on or self._held:/if not self._on:/  ## expect: ^(FAIL|ERROR): .*test_hold_post_不完成_release_後完成
+stop不關socket|bmclab/board.py|s/                self._qmp.close()   # 卡在/                pass   # 卡在/  ## expect: ^(FAIL|ERROR): .*test_stop_卡住的執行緒會關_socket_且可重複呼叫
+Redactor 失效|bmclab/redact.py|s/            text = text.replace(v, MASK)/            pass/  ## expect: ^(FAIL|ERROR): .*test_plain_text
+Journal 不過濾基準之前的紀錄|bmclab/clients.py|s/if mark.position < 0 or (boot_id == mark.boot_id and seq > mark.seq):/if True:/  ## expect: ^(FAIL|ERROR): .*test_other_boot_and_lower_seq_filtered
+Journal 輪替不偵測|bmclab/clients.py|s/        raise JournalRotated("Journal 已輪替，無法判斷")/        return []/  ## expect: ^(FAIL|ERROR): .*test_mark_rotated_out_raises
+電源指令自動重送|bmclab/clients.py|s/^        _, text = self._run_checked(\["chassis", "power", op\])/        self._run_checked(["chassis", "power", op]); _, text = self._run_checked(["chassis", "power", op])/  ## expect: ^(FAIL|ERROR): .*test_power_ops_sent_once_on_success_and_on_rejection
+ipmitool 不判 RAKP|bmclab/clients.py|s/        if _RAKP_INVALID in text:/        if False:/  ## expect: ^(FAIL|ERROR): .*test_rakp_invalid_is_rejected_false
+Redfish 跟隨轉址|bmclab/clients.py|s/        return None  # 不轉址.*/        return super().redirect_request(*args, **kwargs)/  ## expect: ^(FAIL|ERROR): .*test_redirect_not_followed
+SEL 不重讀 0xcb|bmclab/clients.py|s/            except _SelListChanged:/            except ZeroDivisionError:/  ## expect: ^(FAIL|ERROR): .*test_cb_midway_reread_then_ok
+收斂逾時改成永遠通過|bmclab/framework.py|s/raise WaitTimeout(/return WaitTimeout(/  ## expect: ^(FAIL|ERROR): .*test_timeout_fails_naming_side_and_value
+失聯改成失敗|bmclab/framework.py|s/raise BmcLost(f"BMC 失聯：{/raise CheckFailed(f"BMC 失聯：{/  ## expect: ^(FAIL|ERROR): .*test_outage_from_second_2_or_8_is_blocked
+遲到的值沒丟棄|bmclab/poller.py|s/if seq == self._open_seq:/if True:/  ## expect: ^(FAIL|ERROR): .*test_late_value_is_dropped
+已知發現不看 sha256|bmclab/framework.py|s/ and sha_ok:/:/  ## expect: ^(FAIL|ERROR): .*test_sha_mismatch_is_plain_failure
+已知發現不看發現代碼|bmclab/framework.py|s/ and result.finding == kf.finding//  ## expect: ^(FAIL|ERROR): .*test_failure_without_finding_is_plain_failure
+同情境失敗後不繼續|bmclab/framework.py|s/self._finish(check, Status.FAIL, e)  # 記下後繼續/raise/  ## expect: ^(FAIL|ERROR): .*test_failure_continues_in_scenario_and_next
+失敗後不繼續下一個情境|bmclab/framework.py|s/self._run_scenario(scenario)/&; break/  ## expect: ^(FAIL|ERROR): .*test_failure_continues_in_scenario_and_next
+清理沒有執行|bmclab/framework.py|s/self.deferred\[i\]()  # 執行清理/pass/  ## expect: ^(FAIL|ERROR): .*test_defer_runs_in_reverse_for_every_outcome
+Ctrl+C 打斷的清理沒補跑|bmclab/framework.py|s/self._drain()  # 補跑.*/pass/  ## expect: ^(FAIL|ERROR): .*test_ctrl_c_during_defer
+到期限遇到 NA 直接判失敗|bmclab/framework.py|s/ and not (latest is not None and bmc_na(latest))//  ## expect: ^(FAIL|ERROR): .*test_outage_from_second_2_or_8_is_blocked
+離開停用區塊沒重新啟用失聯|bmclab/poller.py|s/self._outages -= 1/pass/  ## expect: ^(FAIL|ERROR): .*test_expected_outage_reenabled
+採計送出之前的輪次|bmclab/framework.py|s/self.poller.rounds_since(since)/self.poller.rounds()/  ## expect: ^(FAIL|ERROR): .*test_only_rounds_after_since_count
+前一個請求沒回來仍送新的|bmclab/poller.py|s/ if job is None\]/]/  ## expect: ^(FAIL|ERROR): .*test_stuck_source_does_not_delay
+失聯不等恢復|bmclab/framework.py|s/^RECOVER_S = 180.0/RECOVER_S = 0.0/  ## expect: ^(FAIL|ERROR): .*test_recovery_within_180_seconds_continues
+TCP前置檢查不用REUSEADDR|bmclab/preflight.py|s/s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)/pass/  ## expect: ^(FAIL|ERROR): .*test_TCP的TIME_WAIT不誤報
+壓力次數上限放寬|bmclab/preflight.py|s/CYCLES_MAX = 1000/CYCLES_MAX = 100000/  ## expect: ^(FAIL|ERROR): .*test_不合法值
+UDP埠轉發不綁本機|bmclab/qemu.py|s/hostfwd=udp:127.0.0.1:/hostfwd=udp::/  ## expect: ^(FAIL|ERROR): .*test_埠轉發只綁127_0_0_1
+sha不符沒有偵測|bmclab/preflight.py|s/sha_ok = sha == config.image_sha256/sha_ok = True/  ## expect: ^(FAIL|ERROR): .*test_sha不符只警告不擋
+QEMU不開新session|bmclab/qemu.py|s/start_new_session=True/start_new_session=False/  ## expect: ^(FAIL|ERROR): .*test_start_new_session
+沒建立也刪目錄|bmclab/qemu.py|s/if not self._created:/if False:/  ## expect: ^(FAIL|ERROR): .*test_沒建立過就不刪
+FRU checksum錯|bmclab/fru.py|s/return (-sum(data)) \& 0xFF/return (-sum(data) + 1) \& 0xFF/  ## expect: ^(FAIL|ERROR): .*test_每區checksum為零
+環境變數不優先|bmclab/config.py|s/env.get(ENV_USER) or bmc.get("user")/bmc.get("user") or env.get(ENV_USER)/  ## expect: ^(FAIL|ERROR): .*test_環境變數優先於本機檔
+訊號不延後|bmclab/qemu.py|s/previous\[s\] = signal.signal(s, hold)/previous[s] = signal.getsignal(s)/  ## expect: ^(FAIL|ERROR): .*test_區塊內延後_離開才處理
+QEMU輸出改用PIPE|bmclab/qemu.py|s/stdout=self._log,/stdout=subprocess.PIPE,/  ## expect: ^(FAIL|ERROR): .*test_提早結束拿得到錯誤訊息
+映像檔改用硬連結|bmclab/qemu.py|s/shutil.copyfile(original, self.image_copy)/os.link(original, self.image_copy)/  ## expect: ^(FAIL|ERROR): .*test_建立複製和刪除
+縮減門檻失效|bmclab/report.py|s/^BUCKET_THRESHOLD = 2000/BUCKET_THRESHOLD = 2500/  ## expect: ^(FAIL|ERROR): .*test_every_round_drawn_when_under_threshold
+控制字元不清除|bmclab/report.py|s/return _XML_BAD.sub("?", str(s))/return str(s)/  ## expect: ^(FAIL|ERROR): .*test_control_chars_replaced
+報告不做 HTML 跳脫|bmclab/report.py|s/t = html.escape(_clean(s), quote=True)/t = _clean(s)/  ## expect: ^(FAIL|ERROR): .*test_escape_after_redaction_and_no_raw_markup
+已知發現沒有前綴|bmclab/report.py|s/msg = f"\[已知發現 {r.kf or '?'}\] {msg}"/msg = msg/  ## expect: ^(FAIL|ERROR): .*test_failure_prefix_and_other_statuses
+最慢 10 輪排反|bmclab/report.py|s/key=lambda r: (-r.duration, r.seq))\[:SLOWEST_N\]/key=lambda r: (r.duration, r.seq))[:SLOWEST_N]/  ## expect: ^(FAIL|ERROR): .*test_bucketed_and_slowest_kept
+表格截斷少留一列|bmclab/report.py|s/^TABLE_TAIL = 15/TABLE_TAIL = 14/  ## expect: ^(FAIL|ERROR): .*test_over_30_rows_keeps_first_and_last_15
+外部字樣不改寫|bmclab/report.py|s/^    t = _NEUTRAL_SRC.sub.*$/    pass/  ## expect: ^(FAIL|ERROR): .*test_no_external_resources_even_if_user_text_has_them
+no_data 也算不一致|bmclab/report.py|s/if any(w.kind is WindowKind.MISMATCH/if any(True/  ## expect: ^(FAIL|ERROR): .*test_no_data_window_not_counted
+寫檔失敗擋住其他檔案|bmclab/report.py|s/^        except Exception as e:  # noqa: BLE001$/        except ZeroDivisionError as e:/  ## expect: ^(FAIL|ERROR): .*test_one_file_failure_does_not_stop_others
+AC-10 不檢查 reset_pulse|bmclab/cases/power.py|s/return True if idx >= 0 and _first(evs\[idx + 1:\], EventKind.POST_COMPLETE) else None/return True/  ## expect: ^(FAIL|ERROR): .*test_no_reset_pulse_fails
+AC-10 不檢查 reset_pulse 次數|bmclab/cases/power.py|s/if pulses != 1:/if False:/  ## expect: ^(FAIL|ERROR): .*test_two_pulses_fail
+AC-10 不看電源全程|bmclab/cases/power.py|s/            if offs:/            if False:/  ## expect: ^(FAIL|ERROR): .*test_actual_power_dropped_fails_even_if_pulse_and_post_seen
+AC-20 不看電源全程|bmclab/cases/info.py|s/if offs or ctx.board.snapshot().power is not State.On:/if False:/  ## expect: ^(FAIL|ERROR): .*test_denied_but_power_dropped_anyway_fails
+AC-20 唯讀 Reset 被接受也算過|bmclab/cases/info.py|s/if code not in (401, 403):/if False:/  ## expect: ^(FAIL|ERROR): .*test_reset_accepted_fails
+AC-29 測完不設回溫度|bmclab/cases/sensor.py|s/ctx.defer(lambda: ctx.board.set_temperature(NORMAL_C))/pass/  ## expect: ^(FAIL|ERROR): .*test_all_pass_and_restored
+AC-29 normal 不比讀值|bmclab/cases/sensor.py|s/return not compare_reading or/return True or/  ## expect: ^(FAIL|ERROR): .*test_normal_compares_reading_not_just_health
+壓力失敗後不繼續|bmclab/cases/stress.py|s/            failed.append(f"第 {i} 次：{stat.reason}")/            failed.append(f"第 {i} 次：{stat.reason}"); break/  ## expect: ^(FAIL|ERROR): .*test_failure_then_back_to_on_and_continue
+壓力失敗後不帶回 On|bmclab/cases/stress.py|s/ctx.ensure_power(State.On)   # 帶回 On 再繼續下一次/pass/  ## expect: ^(FAIL|ERROR): .*test_failure_then_back_to_on_and_continue
+AC-11 重新通電上限放寬|bmclab/cases/power.py|s/^CYCLE_ON_S = 30.0/CYCLE_ON_S = 300.0/  ## expect: ^(FAIL|ERROR): .*test_on_after_29_passes_31_fails
+IPMI 拒絕文字不判失敗|bmclab/cases/power.py|s/if _IPMI_OK_MARK not in text:/if False:/  ## expect: ^(FAIL|ERROR): .*test_ipmi_rejected_returns_text_not_exception
+AC-7 不看 POST 完成|bmclab/cases/power.py|s/            if post:/            if False:/  ## expect: ^(FAIL|ERROR): .*test_ac7_post_never_completes_fails
+AC-15 沒扣 CPU 告警|bmclab/sel.py|s/deducted = match_cpu_alerts(baseline, new, journal)/deducted = []/  ## expect: ^(FAIL|ERROR): .*test_same_second_is_deducted
+AC-15 扣太多|bmclab/sel.py|s/return len(new) > len(deducted)/return bool(new) and not deducted/  ## expect: ^(FAIL|ERROR): .*test_two_sel_one_alert_keeps_one
+AC-15 舊告警拿去扣新 SEL|bmclab/sel.py|s/^    _pair(baseline, alerts)$/    pass/  ## expect: ^(FAIL|ERROR): .*test_old_alert_goes_to_its_own_old_sel
+AC-15 不看 SEL 內容就扣|bmclab/sel.py|s/ for s in sels if is_generic(s))/ for s in sels)/  ## expect: ^(FAIL|ERROR): .*test_other_content_is_never_deducted
+AC-15 沒讀完也給 finding|bmclab/cases/fault.py|s/raise CheckBlocked("；".join(errors))/pass/  ## expect: ^(FAIL|ERROR): .*test_sel_timeout_three_times_is_blocked
+AC-15 截止點之後也算|bmclab/cases/fault.py|s/now\[:ids.index(last_id) + 1\]/now/  ## expect: ^(FAIL|ERROR): .*test_sel_after_cutoff_is_ignored
+AC-15 期間 BMC 重置沒發現|bmclab/cases/fault.py|s/if _has(ctx.board.events_since(base.t), EventKind.QEMU_RESET):/if False:/  ## expect: ^(FAIL|ERROR): .*test_bmc_reset_meanwhile_is_blocked
+AC-15 不等 15 秒|bmclab/cases/fault.py|s/^LOG_WAIT_S = 15.0/LOG_WAIT_S = 1.0/  ## expect: ^(FAIL|ERROR): .*test_nothing_new_is_known_finding
+AC-16 放行後沒出現也通過|bmclab/cases/fault.py|s/if not ctx.passed(RELEASE_COMPLETE):/if False:/  ## expect: ^(FAIL|ERROR): .*test_never_appears_fails_both
+AC-16 卡住時出現也通過|bmclab/cases/fault.py|s/^        if early:/        if False:/  ## expect: ^(FAIL|ERROR): .*test_appears_while_held_fails_incomplete
+AC-16 沒登記放行|bmclab/cases/fault.py|s/^    ctx.defer(ctx.board.release_post)/    pass/  ## expect: ^(FAIL|ERROR): .*test_power_on_failure_blocks_the_rest
+AC-17 重置前就算恢復|bmclab/cases/fault.py|s/if r.start >= end and not bmc_na(r)), None)/if not bmc_na(r)), None)/  ## expect: ^(FAIL|ERROR): .*test_responding_before_reset_is_not_recovery
+AC-17 斷電沒發現|bmclab/cases/fault.py|s/^        if off is not None:/        if False:/  ## expect: ^(FAIL|ERROR): .*test_power_off_during_reset_fails_maintained
+AC-17 期間仍判失聯|bmclab/cases/fault.py|s/    with ctx.poller.expected_outage():/    if True:/  ## expect: ^(FAIL|ERROR): .*ResetTests.test_normal
+AC-17 上限太長|bmclab/cases/fault.py|s/^RECOVER_LIMIT_S = 300.0/RECOVER_LIMIT_S = 400.0/  ## expect: ^(FAIL|ERROR): .*test_over_300_seconds_fails_even_while_na
+強制關機後立刻放開吃掉下一次按鍵|bmclab/board.py|s/self._forced = False   # 強制關機後放開.*/pass/  ## expect: ^(FAIL|ERROR): .*test_強制關機後立刻放開_下一次按鍵照算
+主控台 log 沒遮蔽密碼|bmclab/session.py|s/target.write_text(self.redactor.redact(text)/target.write_text(text/  ## expect: ^(FAIL|ERROR): .*test_no_password_anywhere
+命令列輸出沒遮蔽密碼|bmclab/session.py|s/self._out(self.redactor.redact(text))/self._out(text)/  ## expect: ^(FAIL|ERROR): .*test_no_password_anywhere
+警告沒遮蔽密碼|bmclab/session.py|s/\[self.redactor.redact(w) for w in self.warnings\]/list(self.warnings)/  ## expect: ^(FAIL|ERROR): .*test_warnings_are_redacted
+not_ready 沒回 2|bmclab/session.py|s/return Outcome.NOT_READY/return Outcome.COMPLETED/  ## expect: ^(FAIL|ERROR): .*test_not_ready
+QEMU 沒停|bmclab/session.py|s/self._guarded("停止 QEMU", self._stop_qemu)/pass/  ## expect: ^(FAIL|ERROR): .*test_board_stuck_still_stops_qemu
+失敗沒反映在 exit code|bmclab/session.py|s/return 1 if errors and code in (0, 3) else code/return 0/  ## expect: ^(FAIL|ERROR): .*test_failure_continues_and_exit_1
+報告沒寫成功仍回正常|bmclab/session.py|s/return 1 if errors and code in (0, 3) else code/return code/  ## expect: ^(FAIL|ERROR): .*test_report_write_error_is_printed_and_not_success
+命令列沒傳回 exit code|bmclab/__main__.py|s/^    sys.exit(main())/    main()/  ## expect: ^(FAIL|ERROR): .*test_process_exit_code
+中斷沒反映在 exit code|bmclab/session.py|s/outcome = Outcome.INTERRUPTED$/pass/  ## expect: ^(FAIL|ERROR): .*test_ctrl_c_during_boot
+第二次訊號沒忽略|bmclab/session.py|s/if self.received or not self._armed:/if not self._armed:/  ## expect: ^(FAIL|ERROR): .*test_second_ctrl_c_during_scenario_cleanup
+清理期間的訊號沒忽略|bmclab/session.py|s/^        self._armed = False$/        pass/;s/signal.signal(num, signal.SIG_IGN)/pass/  ## expect: ^(FAIL|ERROR): .*test_signals_during_cleanup_ignored
+開機被中斷時沒補測項|bmclab/session.py|s/runner = self.runner or self._make_runner() .*/runner = self.runner; assert runner/  ## expect: ^(FAIL|ERROR): .*test_ctrl_c_while_starting_qemu
+執行目錄沒刪|bmclab/session.py|s/self._guarded("刪除執行目錄", self.run_dir.remove)/pass/  ## expect: ^(FAIL|ERROR): .*test_default_run_only_kf1
+sha 不符仍套用已知發現|bmclab/session.py|s/sha_ok=self.preflight.sha_ok, redactor/sha_ok=True, redactor/  ## expect: ^(FAIL|ERROR): .*test_sha_mismatch
+已知發現沒帶入|bmclab/session.py|s/known_findings=self.config.known_findings.values()/known_findings=()/  ## expect: ^(FAIL|ERROR): .*test_default_run_only_kf1
+報告沒設 mono_start|bmclab/session.py|s/, mono_start=self.mono_start)/)/  ## expect: ^(FAIL|ERROR): .*test_default_run_only_kf1
+就緒只看 Redfish|bmclab/session.py|s/self.ipmi.power_status(READY_QUERY_S)/pass/  ## expect: ^(FAIL|ERROR): .*test_only_one_side_is_not_ready
+指令沒標測項|bmclab/session.py|s/test = self.runner.current_test if self.runner else ""/test = ""/  ## expect: ^(FAIL|ERROR): .*test_commands_labelled
+觀察項的指令沒標測項|bmclab/framework.py|s/ else self.label or self._solo/ else self.label/  ## expect: ^(FAIL|ERROR): .*test_commands_labelled
+測項順序不對|bmclab/session.py|s/\*info.SCENARIOS, \*sensor.SCENARIOS/*sensor.SCENARIOS, *info.SCENARIOS/  ## expect: ^(FAIL|ERROR): .*test_scenario_order
+前置檢查失敗留下空資料夾|bmclab/__main__.py|s/path.rmdir()/pass/  ## expect: ^(FAIL|ERROR): .*test_precondition_lists_everything_and_exits_2
+時間窗沒按測項切開|bmclab/report.py|s/samples = \[s for s in w.samples if .*/samples = list(w.samples)/  ## expect: ^(FAIL|ERROR): .*test_window_is_split_by_test
+收斂不看實際電源|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.ipmi is r.redfish is state else None/  ## expect: ^(FAIL|ERROR): .*test_actual_power_alone_not_reached_fails
+收斂不看 IPMI|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.redfish is r.power is state else None/  ## expect: ^(FAIL|ERROR): .*test_ipmi_alone_not_reached_fails
+收斂不看 Redfish|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state else None/r.ipmi is r.power is state else None/  ## expect: ^(FAIL|ERROR): .*test_redfish_alone_not_reached_fails
+起始狀態不看實際電源|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.ipmi is r.redfish is state/  ## expect: ^(FAIL|ERROR): .*test_start_state_actual_power_alone_differs
+起始狀態不看 IPMI|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.redfish is r.power is state/  ## expect: ^(FAIL|ERROR): .*test_start_state_ipmi_alone_differs
+起始狀態不看 Redfish|bmclab/framework.py|s/r.ipmi is r.redfish is r.power is state$/r.ipmi is r.power is state/  ## expect: ^(FAIL|ERROR): .*test_start_state_redfish_alone_differs
+GracefulShutdown 改送 ForceOff|bmclab/cases/power.py|s/redfish_sender(c, "GracefulShutdown")/redfish_sender(c, "ForceOff")/  ## expect: ^(FAIL|ERROR): .*test_redfish_tests_send_their_reset_type_only
+power_on_ipmi 改走 Redfish|bmclab/cases/power.py|s/ipmi_sender(c, "on")/redfish_sender(c, "On")/  ## expect: ^(FAIL|ERROR): .*test_ipmi_tests_send_their_chassis_command_only
+power_soft_ipmi 改送 off|bmclab/cases/power.py|s/ipmi_sender(c, "soft")/ipmi_sender(c, "off")/  ## expect: ^(FAIL|ERROR): .*test_ipmi_tests_send_their_chassis_command_only
+power_cycle_redfish 改走 IPMI|bmclab/cases/power.py|s/lambda c: redfish_sender(c, "PowerCycle")/lambda c: ipmi_sender(c, "cycle")/  ## expect: ^(FAIL|ERROR): .*test_redfish_tests_send_their_reset_type_only
+壓力測試改走 IPMI|bmclab/cases/stress.py|s/import CYCLE_EXPECTED, power_cycle_once, redfish_sender/import CYCLE_EXPECTED, power_cycle_once, ipmi_sender/;s/redfish_sender(ctx, "PowerCycle")/ipmi_sender(ctx, "cycle")/  ## expect: ^(FAIL|ERROR): .*test_sends_redfish_power_cycle_only
+PWROK 腳位沒有真的讀|bmclab/board.py|s/value = self._get(PWROK)/value = self._on/  ## expect: ^(FAIL|ERROR): .*test_腳位和實際電源不同時照腳位回報
+每圈沒讀 PWROK 腳位|bmclab/board.py|/^        self._check_post()$/,/^$/ s/self._read_pwrok()/pass/  ## expect: ^(FAIL|ERROR): .*test_腳位和實際電源不同時照腳位回報
+實際電源改看 PWROK 腳位|bmclab/board.py|s/power=State.On if self._on else/power=State.On if self._pwrok else/  ## expect: ^(FAIL|ERROR): .*test_腳位和實際電源不同時照腳位回報
+重置當下沒讀 PWROK 腳位|bmclab/board.py|s/self._read_pwrok()   # 寫回之前.*/pass/  ## expect: ^(FAIL|ERROR): .*test_重置當下的腳位記在事件裡_之後寫回
+check 之外的指令沒標測項|bmclab/framework.py|s/        runner.label = name/        pass/  ## expect: ^(FAIL|ERROR): .*test_commands_outside_check_are_labelled
+AC-15 基準沒標測項|bmclab/cases/fault.py|s/    with ctx.label(DROP_LOGGED):/    if True:/  ## expect: ^(FAIL|ERROR): .*test_commands_outside_check_are_labelled
+AC-16 卡住期間的讀取沒標測項|bmclab/cases/fault.py|s/with ctx.label(HOLD_INCOMPLETE):/if True:/  ## expect: ^(FAIL|ERROR): .*test_commands_outside_check_are_labelled
+建立唯讀帳號沒標測項|bmclab/cases/info.py|s/with ctx.label("auth_readonly_read"):/if True:/  ## expect: ^(FAIL|ERROR): .*test_commands_outside_check_are_labelled
+AC-15 證據沒列掉電前的 SEL|bmclab/cases/fault.py|s/c.evidence(f"掉電前的 SEL：.*/pass/  ## expect: ^(FAIL|ERROR): .*test_evidence_lists_before_and_after
+AC-15 證據沒列掉電後的 EventLog|bmclab/cases/fault.py|s/c.evidence(f"掉電後的 EventLog：.*/pass/  ## expect: ^(FAIL|ERROR): .*test_evidence_lists_before_and_after
+報告說 jsonl 有完整內容|bmclab/report.py|s/ 字元）"$/ 字元，完整內容見 commands.jsonl）"/  ## expect: ^(FAIL|ERROR): .*test_clipped_note_matches_what_is_logged
+單輪上限放寬|bmclab/poller.py|s/^ROUND_LIMIT = 0.9/ROUND_LIMIT = 1.5/  ## expect: ^(FAIL|ERROR): .*test_defaults_give_at_least_one_round_per_second
+輪詢間隔放寬|bmclab/poller.py|s/^ROUND_INTERVAL = 0.5/ROUND_INTERVAL = 2.0/  ## expect: ^(FAIL|ERROR): .*test_defaults_give_at_least_one_round_per_second
+觀察字樣重複|bmclab/report.py|s/r.title if r.title.startswith("觀察") else f"觀察：{r.title}"/f"觀察：{r.title}"/  ## expect: ^(FAIL|ERROR): .*test_observe_prefix_appears_once
+等溫度 sensor 就緒的讀取沒標測項|bmclab/cases/sensor.py|s/with ctx.label(SEGMENTS\[0\]\[0\]):/if True:/  ## expect: ^(FAIL|ERROR): .*test_commands_outside_check_are_labelled
+錯誤密碼前的基準沒標測項|bmclab/cases/info.py|s/with ctx.label("auth_valid_after_wrong_password"):/if True:/  ## expect: ^(FAIL|ERROR): .*test_commands_outside_check_are_labelled
+查詢的實際電源抄 Redfish|bmclab/poller.py|s/ipmi\[0\], redfish\[0\], power, pwrok/ipmi[0], redfish[0], redfish[0], pwrok/  ## expect: ^(FAIL|ERROR): .*test_each_value_comes_from_its_own_source
+查詢的實際電源抄 IPMI|bmclab/poller.py|s/ipmi\[0\], redfish\[0\], power, pwrok/ipmi[0], redfish[0], ipmi[0], pwrok/  ## expect: ^(FAIL|ERROR): .*test_each_value_comes_from_its_own_source
+查詢的實際電源改看 PWROK|bmclab/poller.py|s/ipmi\[0\], redfish\[0\], power, pwrok/ipmi[0], redfish[0], pwrok, pwrok/  ## expect: ^(FAIL|ERROR): .*test_each_value_comes_from_its_own_source
+CSV 實際電源寫成 Redfish|bmclab/report.py|s/str(r.redfish), str(r.power)/str(r.redfish), str(r.redfish)/  ## expect: ^(FAIL|ERROR): .*SourceColumnTest.test_csv
+CSV Redfish 寫成 IPMI|bmclab/report.py|s/str(r.ipmi), str(r.redfish)/str(r.ipmi), str(r.ipmi)/  ## expect: ^(FAIL|ERROR): .*SourceColumnTest.test_csv
+時間軸實際電源畫成 PWROK|bmclab/report.py|/^_LANES/ s/"power"/"pwrok"/  ## expect: ^(FAIL|ERROR): .*test_chart_lanes
+逐輪表實際電源寫成 IPMI|bmclab/report.py|s/_esc(r.power), _esc(r.pwrok)/_esc(r.ipmi), _esc(r.pwrok)/  ## expect: ^(FAIL|ERROR): .*test_round_row_matches_its_head
+時間窗摘要漏掉 IPMI|bmclab/report.py|s/for lab, key in (("IPMI", "ipmi"), /for lab, key in (/  ## expect: ^(FAIL|ERROR): .*test_window_summary
+AC-15 掉電前送了關機指令|bmclab/cases/fault.py|s/        ctx.board.drop_pwrok()/        ctx.ipmi.chassis("off"); ctx.board.drop_pwrok()/  ## expect: ^(FAIL|ERROR): .*test_no_power_command_is_sent
+Redfish 錯誤也算就緒|bmclab/session.py|/def _not_ready_reason/,/return ""/ s/if code != 200:/if False:/  ## expect: ^(FAIL|ERROR): .*test_redfish_http_error_is_not_ready

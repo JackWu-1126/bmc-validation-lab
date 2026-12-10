@@ -353,6 +353,12 @@ class NotReadyTests(Case):
                     s.redfish.opener = mock.Mock(open=mock.Mock(side_effect=OSError("refused")))
                 self.assertEqual(s.run(), 2)
 
+    def test_redfish_http_error_is_not_ready(self):
+        s = self.session()
+        s.redfish.get = lambda *a, **kw: (503, {})
+        self.assertEqual(s.run(), 2)
+        self.assertIn("HTTP 503", self.out)
+
     def test_qemu_exits_early(self):
         s = self.session()
         self.lab.clock.after(5, lambda: setattr(self.lab.the_qemu, "exit_message",

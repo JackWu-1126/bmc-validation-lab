@@ -202,6 +202,7 @@ class BoardTestCase(unittest.TestCase):
         self.server.press(PSOUT)
         self.server.release(PSOUT)
         wait_until(lambda: b.snapshot().power is State.On, what="開機")
+        self.settle()   # power 先變 On 才寫腳位，等這一圈做完
 
     def settle(self, n: int = 4) -> None:
         """讓模擬器多跑幾圈。"""
@@ -374,6 +375,7 @@ class PowerTests(BoardTestCase):
         self.assertFalse(b.snapshot().post_done)
         self.clock.advance(0.2)
         wait_until(lambda: b.snapshot().post_done, what="POST 完成")
+        self.settle()
         self.assertFalse(self.server.pins[POST_N])
         self.assertEqual(self.kinds(b), [EventKind.GUARD_END, EventKind.POWER_ON, EventKind.POST_COMPLETE])
 
@@ -383,6 +385,7 @@ class PowerTests(BoardTestCase):
         self.server.press(PSOUT)
         self.server.release(PSOUT)
         wait_until(lambda: b.snapshot().power is State.Off, what="關機")
+        self.settle()
         e = [e for e in b.events_since(0) if e.kind is EventKind.POWER_OFF]
         self.assertEqual([x.detail for x in e], ["soft"])
         self.assertFalse(self.server.pins[PWROK])
@@ -434,6 +437,7 @@ class PowerTests(BoardTestCase):
         self.assertTrue(b.snapshot().post_done)   # 脈衝還沒放開
         self.server.release(RESETCON)
         wait_until(lambda: EventKind.RESET_PULSE in self.kinds(b), what="Reset 脈衝")
+        self.settle()
         s = b.snapshot()
         self.assertFalse(s.post_done)
         self.assertEqual(s.power, State.On)
@@ -529,7 +533,7 @@ class FailureTests(BoardTestCase):
         b = self.started()
         self.server.conn.shutdown(socket.SHUT_RDWR)
         wait_until(lambda: not b.snapshot().alive, what="alive=False")
-        self.assertIn("中斷", b.snapshot().error or "")
+        self.assertRegex(b.snapshot().error or "", "中斷|Broken pipe|reset by peer")   # 斷在讀或寫，訊息不同
         with self.assertRaises(BoardLost):
             b.drop_pwrok()
         with self.assertRaises(BoardLost):

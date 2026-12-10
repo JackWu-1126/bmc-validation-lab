@@ -270,6 +270,34 @@ class TimelineTest(unittest.TestCase):
                 self.assertIn("每格代表 3 輪，共 2001 輪", text)
 
 
+class SourceColumnTest(unittest.TestCase):
+    """四個值各不相同，哪一欄寫成別人的值都看得出來（AC-13 的證據）。"""
+
+    VALUES = ["On", "Off", "Transition", "NA"]   # IPMI、Redfish、實際電源、PWROK
+
+    def setUp(self) -> None:
+        self.r = Round(0, 1000.0, 1000.3, *map(State, self.VALUES), {})
+        self.w = Window(WindowKind.MISMATCH, 1000.0, 1000.3, (self.r,))
+        self.rep = make_report(rounds=[self.r], windows=[self.w])
+        self.c = rp._Ctx(self.rep)
+
+    def test_csv(self) -> None:
+        [row] = csv.DictReader(io.StringIO(rp.render_timeline_csv(self.rep)))
+        self.assertEqual([row[k] for k in ("ipmi", "redfish", "power", "pwrok")], self.VALUES)
+
+    def test_round_row_matches_its_head(self) -> None:
+        self.assertEqual(dict(zip(rp._ROUND_HEAD[2:], rp._round_row(self.c, self.r)[2:])),
+                         dict(zip(["IPMI", "Redfish", "實際電源", "PWROK"], self.VALUES)))
+
+    def test_window_summary(self) -> None:
+        self.assertIn("IPMI=On；Redfish=Off；實際電源=Transition；PWROK=NA", rp._windows_table(self.c, [self.w]))
+
+    def test_chart_lanes(self) -> None:
+        svg = rp._state_chart(self.c, [self.r], [], 1000.0, 1000.3)
+        self.assertEqual(re.findall(r'class="lane"[^>]*>([^<]+)<', svg)[:4], ["IPMI", "Redfish", "實際電源", "PWROK"])
+        self.assertEqual(re.findall(r'class="s-(\w+)"', svg), [v.lower() for v in self.VALUES])
+
+
 class TruncationTest(unittest.TestCase):
     def _report_with_commands(self, n: int) -> RunReport:
         cmds = [CommandRecord(1000.0 + i, 0.1, "ipmi", f"cmd-{i}", f"resp-{i}", "t") for i in range(n)]
