@@ -300,7 +300,23 @@ class GuardTests(BoardTestCase):
         wait_until(lambda: EventKind.QEMU_RESET in self.kinds(b))
         self.clock.advance(10)   # 就算被當成按住，也要超過 4 秒才會出事
         self.settle(10)
+        self.server.bmc_takes_control()   # BMC 接手後腳位回到高電位：被誤記的「按下」會在這時變成一次按鍵
+        wait_until(lambda: not b.snapshot().guard, what="保護期結束")
+        self.settle(10)
         self.assertEqual(b.snapshot().power, State.On)
+        self.assertNotIn(EventKind.POWER_OFF, self.kinds(b))
+
+    def test_重置清掉進行中的按鍵計時(self) -> None:
+        b = self.started()
+        self.power_on(b)
+        self.server.press(PSOUT)   # 按著時整機重置
+        self.server.qemu_reset()
+        wait_until(lambda: EventKind.QEMU_RESET in self.kinds(b))
+        self.settle(6)
+        self.server.bmc_takes_control()
+        wait_until(lambda: not b.snapshot().guard, what="保護期結束")
+        self.settle(10)
+        self.assertEqual(b.snapshot().power, State.On)   # 重置前的按下不能在放開時變成關機
         self.assertNotIn(EventKind.POWER_OFF, self.kinds(b))
 
 
@@ -494,7 +510,7 @@ class FailureTests(BoardTestCase):
         t0 = time.monotonic()
         b.stop()
         b.stop()
-        self.assertLess(time.monotonic() - t0, 1.5)
+        self.assertLess(time.monotonic() - t0, 0.5)   # stop_timeout 0.2；關 socket 後立刻醒來
         self.assertFalse(b._thread.is_alive())
         self.assertIsNone(b._qmp.sock)
         self.assertFalse(b.snapshot().alive)
