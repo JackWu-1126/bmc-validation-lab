@@ -1,3 +1,10 @@
 # 每行一項故意的破壞，用來確認 verify.sh 真的會失敗。
 # 格式：名稱|檔案|sed 表達式
 exit code 3 改成 0|bmclab/types.py|s/return 3/return 0/  ## expect: test_known_only_is_3
+保護期提早結束|bmclab/board.py|s/if (val >> PSOUT_DIR_BIT) \& 1 and (val >> RESET_DIR_BIT) \& 1:/if True:/  ## expect: test_方向變輸出才結束保護期
+強制關機門檻失效|bmclab/board.py|s/now - self._press_start > self._force_hold/now - self._press_start > 99999/  ## expect: test_按住超過4秒強制關機_放開不算按鍵
+重置後讀值沒丟|bmclab/board.py|s/                return   # 重置後的低電位不是按鍵：丟掉這一圈的讀值/                pass/  ## expect: test_重置事件夾在回應前_這一圈的低電位不算按鍵
+重置不清按鍵計時|bmclab/board.py|/def _enter_guard/,/self._put(PSOUT/ s/self._press_start = None/pass/  ## expect: test_重置清掉進行中的按鍵計時
+掉電不是fault|bmclab/board.py|s/self._power_off("fault", force_write=True)/self._power_off("soft", force_write=True)/  ## expect: test_drop_pwrok_產生_fault_關機
+hold_post無效|bmclab/board.py|s/if not self._on or self._held:/if not self._on:/  ## expect: test_hold_post_不完成_release_後完成
+stop不關socket|bmclab/board.py|s/                self._qmp.close()   # 卡在/                pass   # 卡在/  ## expect: test_stop_卡住的執行緒會關_socket_且可重複呼叫
