@@ -413,7 +413,11 @@ class InterruptTests(Case):
                         os.kill(os.getpid(), num)
                     real()
                 self.lab.fake_board.stop = stop
-                self.assertEqual(s.run(), 1 if interrupted else 3)
+                try:
+                    code = s.run()
+                except KeyboardInterrupt:
+                    self.fail("清理途中被訊號打斷")
+                self.assertEqual(code, 1 if interrupted else 3)
                 self.assertTrue((self.report / "report.html").exists())
                 self.assert_cleaned()
 
