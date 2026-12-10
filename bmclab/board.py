@@ -424,12 +424,11 @@ class Board:
             pressed = not psout
             if pressed and self._press_start is None:
                 self._press_start = now
-            elif not pressed and self._press_start is not None:
-                self._press_start = None
-                if self._forced:
-                    self._forced = False   # 強制關機後放開不算一次按鍵
-                else:
+            elif not pressed:
+                if self._press_start is not None and not self._forced:
                     action = "off" if self._on else "on"
+                self._press_start = None
+                self._forced = False   # 強制關機後放開不算一次按鍵，下一次按的就要算
             if pressed and self._on and self._press_start is not None \
                     and now - self._press_start > self._force_hold:
                 self._forced = True

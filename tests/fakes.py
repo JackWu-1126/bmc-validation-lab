@@ -5,6 +5,9 @@ T0 之後不給平行的任務改；只有自己用得到的假物件寫在自�
 from __future__ import annotations
 
 import base64
+import io
+import json
+import urllib.error
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Union
 
@@ -18,7 +21,7 @@ from bmclab.types import (
 __all__ = [
     "FakeClock", "FakeBoard", "FakeIpmi", "FakeRedfish", "FakeJournalReader",
     "FakeRedactor", "FakeRoundSource", "RoundSpec", "make_journal_id",
-    "make_sample_report", "SAMPLE_KNOWN_FINDING",
+    "FakeBmc", "make_sample_report", "SAMPLE_KNOWN_FINDING",
 ]
 
 
@@ -436,6 +439,161 @@ class FakeRoundSource:
         raw = {k: ("" if v is State.NA else str(v)) for k, v in
                (("ipmi", spec.ipmi), ("redfish", spec.redfish), ("power", spec.power), ("pwrok", spec.pwrok))}
         return Round(seq, now, now + spec.duration, spec.ipmi, spec.redfish, spec.power, spec.pwrok, raw)
+
+
+# ---------------------------------------------------------------- 整台假 BMC
+
+class FakeBmc:
+    """整台假 BMC：ipmitool 子程序和 HTTPS 那一層的替身，給真的 IpmiClient、RedfishClient 用。
+
+    - runner 給 IpmiClient，opener 就是自己（有 open()），給 RedfishClient。
+    - 電源操作連動 FakeBoard；預設行為和實測的映像檔一樣（掉電不留紀錄，所以會有 KF-1）。
+    - down=True 時什麼都連不上。ready_at 之前也連不上。
+    """
+
+    RESET = "/redfish/v1/Systems/system/Actions/ComputerSystem.Reset"
+
+    def __init__(self, clock: FakeClock, board: FakeBoard, password: str, *,
+                 ready_at: float = float("-inf")) -> None:
+        self.clock, self.board = clock, board
+        self.accounts = {"root": password}
+        self.ready_at = ready_at
+        self.down = False
+        self.log_power_loss = False     # 掉電時新增一筆 EventLog
+        self.ignore: set[str] = set()   # 收到但不動作的 ResetType
+        self.echo = ""                  # 加進每個回應的文字，測遮蔽用
+        self.wrong_passwords: list[str] = []
+        self.journal = ["boot"]
+        self._synced = 0
+        self._redfish_off = False       # ForceOff 時 Redfish 先回報 Off
+
+    # --- 狀態
+    @property
+    def reachable(self) -> bool:
+        return not self.down and self.clock.now() >= self.ready_at
+
+    def round_source(self) -> FakeRoundSource:
+        def spec(seq: int, now: float) -> RoundSpec:
+            power = self.board._power
+            if not self.reachable:
+                return RoundSpec(State.NA, State.NA, power, power)
+            return RoundSpec(power, State.Off if self._redfish_off else power, power, power)
+        return FakeRoundSource(self.clock, spec)
+
+    def _act(self, reset_type: str) -> None:
+        if reset_type in self.ignore:
+            return
+        board, after = self.board, self.clock.after
+        if reset_type == "On":
+            after(0.2, board.simulate_power_on)
+        elif reset_type == "GracefulShutdown":
+            after(0.2, board.simulate_power_off)
+        elif reset_type == "ForceRestart":
+            after(0.2, board.simulate_reset)
+        elif board._power is State.On:   # ForceOff、PowerCycle
+            self._redfish_off = True
+
+            def off() -> None:
+                self._redfish_off = False
+                board.simulate_power_off("forced")
+            after(4.0, off)
+            if reset_type == "PowerCycle":
+                after(9.0, board.simulate_power_on)
+
+    def _cold_reset(self) -> None:
+        def reset() -> None:
+            self.down = True
+            self.board.simulate_qemu_reset()
+
+        def back() -> None:
+            self.down = False
+        self.clock.after(9.0, reset)
+        self.clock.after(46.0, self.board.end_guard)
+        self.clock.after(60.0, back)
+
+    def _sync(self) -> None:
+        for e in self.board.events[self._synced:]:
+            if e.kind is EventKind.POST_COMPLETE:
+                self.journal.append("power-control: powerStateOn: POST Complete assert event received")
+        self._synced = len(self.board.events)
+
+    # --- ipmitool
+    def runner(self, cmd: list, env: dict, timeout: float) -> tuple[int, str, str]:
+        if not self.reachable:
+            return 1, "", "Error: Unable to establish IPMI v2 / RMCP+ session"
+        args = [a for a in cmd[cmd.index("-R") + 2:] if a != "-v"]
+        user, pw = cmd[cmd.index("-U") + 1], env["IPMI_PASSWORD"]
+        if self.accounts.get(user) != pw:
+            self.wrong_passwords.append(pw)
+            return 1, "", f"> RAKP 2 HMAC is invalid\n{pw}\nError: Unable to establish IPMI v2 / RMCP+ session"
+        if args[:2] == ["chassis", "power"]:
+            if args[2] == "status":
+                return 0, f"Chassis Power is {str(self.board._power).lower()}\n{self.echo}", ""
+            self._act({"on": "On", "soft": "GracefulShutdown", "off": "ForceOff", "reset": "ForceRestart",
+                       "cycle": "PowerCycle"}[args[2]])
+            return 0, f"Chassis Power Control: {args[2]}", ""
+        if args == ["mc", "info"]:
+            return 0, f"Firmware Revision         : 3.02\n{self.echo}", ""
+        if args == ["mc", "reset", "cold"]:
+            self._cold_reset()
+            return 0, "Sent cold reset command to MC", ""
+        if args[:3] == ["raw", "0x0a", "0x43"]:
+            return 1, "", "Unable to send RAW command (channel=0x0 netfn=0xa lun=0x0 cmd=0x43 rsp=0xcb)"
+        raise AssertionError(f"沒料到的 ipmitool 指令：{args}")
+
+    # --- Redfish
+    def open(self, req: Any, timeout: float) -> Any:
+        if not self.reachable:
+            raise urllib.error.URLError("連不上")
+        user, _, pw = base64.b64decode(req.get_header("Authorization").split()[1]).decode().partition(":")
+        path, _, query = req.selector.partition("?")
+        body = json.loads(req.data) if req.data else None
+        if self.accounts.get(user) != pw:
+            self.wrong_passwords.append(pw)
+            code, reply = 401, {"error": f"bad password {pw}"}
+        else:
+            code, reply = self._redfish(path, query, body, user)
+        if isinstance(reply, dict) and self.echo:
+            reply = {**reply, "Oem": self.echo}
+        data = b"" if reply is None else json.dumps(reply).encode()
+        if code >= 400:
+            raise urllib.error.HTTPError(req.full_url, code, "error", {}, io.BytesIO(data))
+        stream = io.BytesIO(data)
+        stream.status = code
+        return stream
+
+    def _redfish(self, path: str, query: str, body: Any, user: str) -> tuple[int, Any]:
+        root = "/redfish/v1"
+        if path == f"{root}/Systems/system":
+            return 200, {"PowerState": str(self.board._power)}
+        if path == self.RESET:
+            if user != "root":
+                return 403, {"error": "InsufficientPrivilege"}
+            self._act(body["ResetType"])
+            return 204, None
+        if path == f"{root}/Managers/bmc":
+            return 200, {"FirmwareVersion": "3.2.0-dev"}
+        if path == f"{root}/UpdateService/FirmwareInventory":
+            return 200, {"Members": [{"@odata.id": "/x/bmc"}]}
+        if path == f"{root}/Systems/system/LogServices/EventLog/Entries":
+            lost = any(e.detail == "fault" for e in self.board.events)
+            ids = [{"Id": "1"}] if lost and self.log_power_loss else []
+            return 200, {"Members": ids, "Members@odata.count": len(ids)}
+        if path == f"{root}/AccountService/Accounts":
+            self.accounts[body["UserName"]] = body["Password"]
+            return 201, {"UserName": body["UserName"], "Password": body["Password"]}
+        if path.endswith("/Sensors/temperature_MB"):
+            t = self.board.temperature
+            health = "Critical" if t >= 55 else "Warning" if t >= 54 else "OK"
+            return 200, {"Reading": int(t), "Status": {"Health": health}}
+        if path == f"{root}/Managers/bmc/LogServices/Journal/Entries":
+            self._sync()
+            params = dict(p.split("=") for p in query.split("&"))
+            skip, top = int(params.get("$skip", 0)), int(params["$top"])
+            members = [{"Id": make_journal_id(i + 1, "b00"), "Message": m, "Created": "2026-12-09T00:00:00+00:00"}
+                       for i, m in enumerate(self.journal)]
+            return 200, {"Members": members[skip:skip + top], "Members@odata.count": len(members)}
+        return 404, {}
 
 
 # ---------------------------------------------------------------- 範例 RunReport

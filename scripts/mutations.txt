@@ -76,3 +76,25 @@ AC-17 重置前就算恢復|bmclab/cases/fault.py|s/if r.start >= end and not bm
 AC-17 斷電沒發現|bmclab/cases/fault.py|s/^        if off is not None:/        if False:/  ## expect: test_power_off_during_reset_fails_maintained
 AC-17 期間仍判失聯|bmclab/cases/fault.py|s/    with ctx.poller.expected_outage():/    if True:/  ## expect: ResetTests.test_normal
 AC-17 上限太長|bmclab/cases/fault.py|s/^RECOVER_LIMIT_S = 300.0/RECOVER_LIMIT_S = 400.0/  ## expect: test_over_300_seconds_fails_even_while_na
+強制關機後立刻放開吃掉下一次按鍵|bmclab/board.py|s/self._forced = False   # 強制關機後放開.*/pass/  ## expect: test_強制關機後立刻放開_下一次按鍵照算
+主控台 log 沒遮蔽密碼|bmclab/session.py|s/target.write_text(self.redactor.redact(text)/target.write_text(text/  ## expect: test_no_password_anywhere
+命令列輸出沒遮蔽密碼|bmclab/session.py|s/self._out(self.redactor.redact(text))/self._out(text)/  ## expect: test_no_password_anywhere
+警告沒遮蔽密碼|bmclab/session.py|s/\[self.redactor.redact(w) for w in self.warnings\]/list(self.warnings)/  ## expect: test_warnings_are_redacted
+not_ready 沒回 2|bmclab/session.py|s/return Outcome.NOT_READY/return Outcome.COMPLETED/  ## expect: test_not_ready
+QEMU 沒停|bmclab/session.py|s/self._guarded("停止 QEMU", self._stop_qemu)/pass/  ## expect: test_board_stuck_still_stops_qemu
+失敗沒反映在 exit code|bmclab/session.py|s/return 1 if errors and code in (0, 3) else code/return 0/  ## expect: test_failure_continues_and_exit_1
+報告沒寫成功仍回正常|bmclab/session.py|s/return 1 if errors and code in (0, 3) else code/return code/  ## expect: test_report_write_error_is_printed_and_not_success
+命令列沒傳回 exit code|bmclab/__main__.py|s/^    sys.exit(main())/    main()/  ## expect: test_process_exit_code
+中斷沒反映在 exit code|bmclab/session.py|s/outcome = Outcome.INTERRUPTED$/pass/  ## expect: test_ctrl_c_during_boot
+第二次訊號沒忽略|bmclab/session.py|s/if self.received or not self._armed:/if not self._armed:/  ## expect: test_second_ctrl_c_during_scenario_cleanup
+清理期間的訊號沒忽略|bmclab/session.py|s/^        self._armed = False$/        pass/;s/signal.signal(num, signal.SIG_IGN)/pass/  ## expect: test_signals_during_cleanup_ignored
+開機被中斷時沒補測項|bmclab/session.py|s/runner = self.runner or self._make_runner() .*/runner = self.runner; assert runner/  ## expect: test_ctrl_c_during_boot
+執行目錄沒刪|bmclab/session.py|s/self._guarded("刪除執行目錄", self.run_dir.remove)/pass/  ## expect: test_default_run_only_kf1
+sha 不符仍套用已知發現|bmclab/session.py|s/sha_ok=self.preflight.sha_ok, redactor/sha_ok=True, redactor/  ## expect: test_sha_mismatch
+已知發現沒帶入|bmclab/session.py|s/known_findings=self.config.known_findings.values()/known_findings=()/  ## expect: test_default_run_only_kf1
+報告沒設 mono_start|bmclab/session.py|s/, mono_start=self.mono_start)/)/  ## expect: test_default_run_only_kf1
+就緒只看 Redfish|bmclab/session.py|s/self.ipmi.power_status(READY_QUERY_S)/pass/  ## expect: test_only_one_side_is_not_ready
+指令沒標測項|bmclab/session.py|s/test = self.runner.current_test if self.runner else ""/test = ""/  ## expect: test_commands_labelled
+觀察項的指令沒標測項|bmclab/framework.py|s/if self.active else self._solo/if self.active else ""/  ## expect: test_commands_labelled
+測項順序不對|bmclab/session.py|s/\*info.SCENARIOS, \*sensor.SCENARIOS/*sensor.SCENARIOS, *info.SCENARIOS/  ## expect: test_scenario_order
+前置檢查失敗留下空資料夾|bmclab/__main__.py|s/path.rmdir()/pass/  ## expect: test_precondition_lists_everything_and_exits_2

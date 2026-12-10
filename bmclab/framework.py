@@ -357,7 +357,7 @@ class Context:
 
     @staticmethod
     def _timeout_reason(seconds: float, expected: str, actual: str) -> str:
-        text = f"逾時：{seconds:g} 秒內沒有達成"
+        text = f"逾時：{round(seconds, 1):g} 秒內沒有達成"
         if expected:
             text += f"「{expected}」"
         return f"{text}，最後是 {actual}" if actual else text
@@ -438,6 +438,7 @@ class Runner:
         self._results: dict[str, TestResult] = {}
         self._started: set[str] = set()
         self._bmc_lost = False
+        self._solo = ""   # 正在跑的情境只有一個測項時，那個測項的名稱
 
     @property
     def results(self) -> list[TestResult]:
@@ -445,7 +446,7 @@ class Runner:
 
     @property
     def current_test(self) -> str:
-        return self.active.name if self.active else ""
+        return self.active.name if self.active else self._solo
 
     def result_of(self, name: str) -> Optional[TestResult]:
         return self._results.get(name)
@@ -509,6 +510,7 @@ class Runner:
                 if scenario.start_state is not None:
                     ctx.ensure_power(scenario.start_state)
                     ctx.started_at = self.clock.now()
+                self._solo = names[0] if len(names) == 1 else ""
                 scenario.run(ctx)
             except TransportError as e:
                 ctx.settle()
@@ -532,6 +534,7 @@ class Runner:
             lines = traceback.format_exc().strip().splitlines()
             self._fail_current(names, f"工具錯誤：{type(e).__name__}: {e}", lines[-12:])
         finally:
+            self._solo = ""
             self._drain()
 
     def _fail_current(self, names: Sequence[str], reason: str, evidence: Sequence[str]) -> None:

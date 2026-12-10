@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 from bmclab.board import (Board, GPIO_DIR_ADDR, POST_N, PSOUT, PWROK, RESETCON,
                           RealClock)
@@ -363,6 +364,18 @@ class PowerTests(BoardTestCase):
         self.settle(8)
         self.assertEqual(b.snapshot().power, State.Off)   # 放開沒有再開機
         self.assertEqual(self.kinds(b).count(EventKind.POWER_ON), 1)
+
+    def test_強制關機後立刻放開_下一次按鍵照算(self) -> None:
+        """BMC 看到 PWROK 掉了就放開，可能快到下一圈就已經放開（實跑發現的）。"""
+        b = self.make()
+        with mock.patch.object(b, "_put"):
+            for pressed, seconds in ((True, 0.2), (False, 1), (True, 4.1), (True, 0.02), (False, 1)):
+                b._judge(not pressed, True)
+                self.clock.advance(seconds)
+            self.assertEqual(b.snapshot().power, State.Off)
+            b._judge(False, True)
+            b._judge(True, True)
+        self.assertEqual(self.kinds(b), [EventKind.POWER_ON, EventKind.POWER_OFF, EventKind.POWER_ON])
 
     def test_關著時按住很久放開才開機(self) -> None:
         b = self.started()
