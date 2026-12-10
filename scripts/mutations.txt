@@ -15,3 +15,17 @@ Journal 輪替不偵測|bmclab/clients.py|s/        raise JournalRotated("Journa
 ipmitool 不判 RAKP|bmclab/clients.py|s/        if _RAKP_INVALID in text:/        if False:/  ## expect: test_rakp_invalid_is_rejected_false
 Redfish 跟隨轉址|bmclab/clients.py|s/        return None  # 不轉址.*/        return super().redirect_request(*args, **kwargs)/  ## expect: test_redirect_not_followed
 SEL 不重讀 0xcb|bmclab/clients.py|s/            except _SelListChanged:/            except ZeroDivisionError:/  ## expect: test_cb_midway_reread_then_ok
+收斂逾時改成永遠通過|bmclab/framework.py|s/raise WaitTimeout(/return WaitTimeout(/  ## expect: test_timeout_fails_naming_side_and_value
+失聯改成失敗|bmclab/framework.py|s/raise BmcLost(f"BMC 失聯：{/raise CheckFailed(f"BMC 失聯：{/  ## expect: test_outage_from_second_2_or_8_is_blocked
+遲到的值沒丟棄|bmclab/poller.py|s/if seq == self._open_seq:/if True:/  ## expect: test_late_value_is_dropped
+已知發現不看 sha256|bmclab/framework.py|s/ and sha_ok:/:/  ## expect: test_sha_mismatch_is_plain_failure
+已知發現不看發現代碼|bmclab/framework.py|s/ and result.finding == kf.finding//  ## expect: test_failure_without_finding_is_plain_failure
+同情境失敗後不繼續|bmclab/framework.py|s/self._finish(check, Status.FAIL, e)  # 記下後繼續/raise/  ## expect: test_failure_continues_in_scenario_and_next
+失敗後不繼續下一個情境|bmclab/framework.py|s/self._run_scenario(scenario)/&; break/  ## expect: test_failure_continues_in_scenario_and_next
+清理沒有執行|bmclab/framework.py|s/self.deferred\[i\]()  # 執行清理/pass/  ## expect: test_defer_runs_in_reverse_for_every_outcome
+Ctrl+C 打斷的清理沒補跑|bmclab/framework.py|s/self._drain()  # 補跑.*/pass/  ## expect: test_ctrl_c_during_defer
+到期限遇到 NA 直接判失敗|bmclab/framework.py|s/ and not (latest is not None and bmc_na(latest))//  ## expect: test_outage_from_second_2_or_8_is_blocked
+離開停用區塊沒重新啟用失聯|bmclab/poller.py|s/self._outages -= 1/pass/  ## expect: test_expected_outage_reenabled
+採計送出之前的輪次|bmclab/framework.py|s/self.poller.rounds_since(since)/self.poller.rounds()/  ## expect: test_only_rounds_after_since_count
+前一個請求沒回來仍送新的|bmclab/poller.py|s/ if job is None\]/]/  ## expect: test_stuck_source_does_not_delay
+失聯不等恢復|bmclab/framework.py|s/^RECOVER_S = 180.0/RECOVER_S = 0.0/  ## expect: test_recovery_within_180_seconds_continues
