@@ -29,3 +29,14 @@ Ctrl+C 打斷的清理沒補跑|bmclab/framework.py|s/self._drain()  # 補跑.*/
 採計送出之前的輪次|bmclab/framework.py|s/self.poller.rounds_since(since)/self.poller.rounds()/  ## expect: test_only_rounds_after_since_count
 前一個請求沒回來仍送新的|bmclab/poller.py|s/ if job is None\]/]/  ## expect: test_stuck_source_does_not_delay
 失聯不等恢復|bmclab/framework.py|s/^RECOVER_S = 180.0/RECOVER_S = 0.0/  ## expect: test_recovery_within_180_seconds_continues
+TCP前置檢查不用REUSEADDR|bmclab/preflight.py|s/s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)/pass/  ## expect: test_TCP的TIME_WAIT不誤報
+壓力次數上限放寬|bmclab/preflight.py|s/CYCLES_MAX = 1000/CYCLES_MAX = 100000/  ## expect: test_不合法值
+UDP埠轉發不綁本機|bmclab/qemu.py|s/hostfwd=udp:127.0.0.1:/hostfwd=udp::/  ## expect: test_埠轉發只綁127_0_0_1
+sha不符沒有偵測|bmclab/preflight.py|s/sha_ok = sha == config.image_sha256/sha_ok = True/  ## expect: test_sha不符只警告不擋
+QEMU不開新session|bmclab/qemu.py|s/start_new_session=True/start_new_session=False/  ## expect: test_start_new_session
+沒建立也刪目錄|bmclab/qemu.py|s/if not self._created:/if False:/  ## expect: test_沒建立過就不刪
+FRU checksum錯|bmclab/fru.py|s/return (-sum(data)) \& 0xFF/return (-sum(data) + 1) \& 0xFF/  ## expect: test_每區checksum為零
+環境變數不優先|bmclab/config.py|s/env.get(ENV_USER) or bmc.get("user")/bmc.get("user") or env.get(ENV_USER)/  ## expect: test_環境變數優先於本機檔
+訊號不延後|bmclab/qemu.py|s/previous\[s\] = signal.signal(s, hold)/previous[s] = signal.getsignal(s)/  ## expect: test_區塊內延後_離開才處理
+QEMU輸出改用PIPE|bmclab/qemu.py|s/stdout=self._log,/stdout=subprocess.PIPE,/  ## expect: test_提早結束拿得到錯誤訊息
+映像檔改用硬連結|bmclab/qemu.py|s/shutil.copyfile(original, self.image_copy)/os.link(original, self.image_copy)/  ## expect: test_建立複製和刪除
