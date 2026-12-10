@@ -83,6 +83,22 @@ class WriteReportTest(unittest.TestCase):
         self.assertIn("被中斷", rp.render_html(make_report(outcome=Outcome.INTERRUPTED)))
 
 
+class WindowOfTestTest(unittest.TestCase):
+    def test_window_is_split_by_test(self) -> None:
+        """跨測項的時間窗按測項時間切開；只沾到邊、沒有任何一輪在裡面的不算。"""
+        def r(seq, t, ipmi):
+            return Round(seq, t, t + 0.3, ipmi, State.On, State.On, State.On)
+        samples = (r(0, 1004.8, State.Off), r(1, 1005.3, State.NA))
+        rep = make_report([tr("a", Status.PASS, 1000.0, 1005.0), tr("b", Status.PASS, 1005.0, 1005.6),
+                           tr("c", Status.PASS, 1005.6, 1010.0)],
+                          windows=[Window(WindowKind.MISMATCH, 1004.8, 1005.8, samples)])
+        c = rp._Ctx(rep)
+        got = [[(w.kind, w.start, w.end, len(w.samples)) for w in c.win_by_test[id(x)]] for x in rep.results]
+        self.assertEqual(got, [[(WindowKind.MISMATCH, 1004.8, 1005.0, 1)],
+                               [(WindowKind.NO_DATA, 1005.0, 1005.6, 1)], []])
+        self.assertEqual(c.mismatch_tests, 1)
+
+
 class EscapeTest(unittest.TestCase):
     def test_escape_after_redaction_and_no_raw_markup(self) -> None:
         text = rp.render_html(make_sample_report())

@@ -22,6 +22,7 @@ from typing import Any, Optional
 
 from .types import (BoardEvent, CommandRecord, CycleStat, Outcome, Round, RunReport, State,
                     Status, TestResult, Window, WindowKind)
+from .poller import classify_round
 
 __all__ = ["write_report", "render_html", "render_junit", "render_timeline_csv",
            "render_board_log", "render_commands_jsonl"]
@@ -124,7 +125,20 @@ class _Ctx:
     def _windows_of(self, r: TestResult) -> list[Window]:
         if r.end <= r.start:
             return []
-        return [w for w in self.windows if w.start < r.end and w.end > r.start]
+        out = []
+        for w in self.windows:
+            if w.start >= r.end or w.end <= r.start:
+                continue
+            # 跨測項的時間窗切開，只留這個測項期間的輪次
+            samples = [s for s in w.samples if r.start <= s.start < r.end]
+            if w.samples and not samples:
+                continue
+            kind = w.kind
+            if samples:
+                kinds = {classify_round(s) for s in samples}
+                kind = WindowKind.MISMATCH if WindowKind.MISMATCH in kinds else WindowKind.NO_DATA
+            out.append(Window(kind, max(w.start, r.start), min(w.end, r.end), tuple(samples)))
+        return out
 
     def test_at(self, t: float) -> str:
         i = bisect.bisect_right(self._starts, t) - 1
@@ -575,7 +589,7 @@ def _test_block(c: _Ctx, r: TestResult, stress_cycles: list[CycleStat]) -> str:
     kv = [("測什麼", r.title), ("對應驗收標準", r.ac),
           ("時間", f"{c.rel_s(r.start)} – {c.rel_s(r.end)}（牆上 {c.clock(r.start)}，耗時 {r.duration:.1f}s）")]
     if r.reason:
-        kv.append(("原因", r.reason))
+        kv.append(("觀察結果" if s is Status.OBSERVE else "原因", r.reason))
     if r.status in (Status.KNOWN,):
         kv.append(("已知發現", f"{r.kf or '?'}（發現代碼 {r.finding or '—'}）"))
     elif r.finding:
@@ -825,6 +839,9 @@ def _timeline_section(c: _Ctx) -> str:
         out.append(_windows_overview(c))
     if c.rep.board_events:
         out.append(f"<h3>主機板模擬器事件（共 {len(c.rep.board_events)} 筆）</h3>")
+        out.append('<p class="small mut">power_on／power_off：主機通電／斷電（soft 正常關機、forced 按住電源鍵強制關機、'
+                   'fault 故障掉電）；reset_pulse：收到 Reset；post_complete：開機自我測試完成；'
+                   'qemu_reset：BMC 重開；guard_end：BMC 重開後重新接管腳位。</p>')
         out.append(_events_table(c, sorted(c.rep.board_events, key=lambda e: e.t)))
     return "".join(out)
 

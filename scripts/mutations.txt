@@ -98,3 +98,4 @@ sha 不符仍套用已知發現|bmclab/session.py|s/sha_ok=self.preflight.sha_ok
 觀察項的指令沒標測項|bmclab/framework.py|s/if self.active else self._solo/if self.active else ""/  ## expect: test_commands_labelled
 測項順序不對|bmclab/session.py|s/\*info.SCENARIOS, \*sensor.SCENARIOS/*sensor.SCENARIOS, *info.SCENARIOS/  ## expect: test_scenario_order
 前置檢查失敗留下空資料夾|bmclab/__main__.py|s/path.rmdir()/pass/  ## expect: test_precondition_lists_everything_and_exits_2
+時間窗沒按測項切開|bmclab/report.py|s/samples = \[s for s in w.samples if .*/samples = list(w.samples)/  ## expect: test_window_is_split_by_test

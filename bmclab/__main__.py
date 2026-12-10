@@ -44,6 +44,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         config = load_config()
         preflight = run_preflight(config, args.cycles, report_dir)
+        return Session(config, preflight, check_cycles(args.cycles), report_dir).run()
     except PreconditionError as e:
         _remove_if_new_and_empty(report_dir, existed)
         print(f"前置條件不符，沒有開機：\n{e}", file=sys.stderr)
@@ -52,7 +53,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         _remove_if_new_and_empty(report_dir, existed)
         print("收到中斷，還沒開機", file=sys.stderr)
         return 1
-    return Session(config, preflight, check_cycles(args.cycles), report_dir).run()
 
 
 if __name__ == "__main__":
