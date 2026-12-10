@@ -8,6 +8,7 @@
 - 映像檔都從 OpenBMC 官方 Jenkins `latest-master` 下載，放在 `~/.local/share/bmc-lab/`，不進 git：
   - romulus：`obmc-phosphor-image-romulus.static.mtd`，sha256 `dc2d5a2e…9e4163`，2026-12-09 建置。
   - e3c246d4i（ASRock x86 主機板）：`obmc-phosphor-image-e3c246d4i-20261209025132.static.mtd`，sha256 `d58b9b1a…f6607b1d`。不帶時間戳的同名連結下載會 404，要用帶時間戳的檔名。
+    下載網址（Jenkins 只保留最新建置）：`https://jenkins.openbmc.org/job/latest-master/label=docker-builder,target=e3c246d4i/lastSuccessfulBuild/artifact/openbmc/build/tmp/deploy/images/e3c246d4i/obmc-phosphor-image-e3c246d4i-20261209025132.static.mtd`
 - 預設帳密 root／0penBmc。埠轉發：SSH 2222、HTTPS（Redfish）2443、IPMI（UDP）2623，都只綁 127.0.0.1。
 
 ## 結論
