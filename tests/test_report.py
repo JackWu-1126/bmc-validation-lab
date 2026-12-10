@@ -276,7 +276,8 @@ class SourceColumnTest(unittest.TestCase):
     VALUES = ["On", "Off", "Transition", "NA"]   # IPMI、Redfish、實際電源、PWROK
 
     def setUp(self) -> None:
-        self.r = Round(0, 1000.0, 1000.3, *map(State, self.VALUES), {})
+        self.raw = {k: f"原始 {k}" for k in ("ipmi", "redfish", "power", "pwrok")}
+        self.r = Round(0, 1000.0, 1000.3, *map(State, self.VALUES), self.raw)
         self.w = Window(WindowKind.MISMATCH, 1000.0, 1000.3, (self.r,))
         self.rep = make_report(rounds=[self.r], windows=[self.w])
         self.c = rp._Ctx(self.rep)
@@ -284,6 +285,14 @@ class SourceColumnTest(unittest.TestCase):
     def test_csv(self) -> None:
         [row] = csv.DictReader(io.StringIO(rp.render_timeline_csv(self.rep)))
         self.assertEqual([row[k] for k in ("ipmi", "redfish", "power", "pwrok")], self.VALUES)
+        self.assertEqual({k: row[f"raw_{k}"] for k in self.raw}, self.raw)
+
+    def test_round_title(self) -> None:
+        self.assertIn("IPMI=On（原始 ipmi）｜Redfish=Off（原始 redfish）｜實際電源=Transition（原始 power）"
+                      "｜PWROK=NA（原始 pwrok）", rp._round_title(self.c, self.r))
+
+    def test_slowest_rounds(self) -> None:
+        self.assertIn("IPMI=On／Redfish=Off", rp._timeline_section(self.c))
 
     def test_round_row_matches_its_head(self) -> None:
         self.assertEqual(dict(zip(rp._ROUND_HEAD[2:], rp._round_row(self.c, self.r)[2:])),

@@ -354,10 +354,12 @@ class NotReadyTests(Case):
                 self.assertEqual(s.run(), 2)
 
     def test_redfish_http_error_is_not_ready(self):
-        s = self.session()
-        s.redfish.get = lambda *a, **kw: (503, {})
-        self.assertEqual(s.run(), 2)
-        self.assertIn("HTTP 503", self.out)
+        for code in (401, 404, 503):
+            with self.subTest(code):
+                s = self.session()
+                s.redfish.get = lambda *a, **kw: (code, {})
+                self.assertEqual(s.run(), 2)
+                self.assertIn(f"HTTP {code}", self.out)
 
     def test_qemu_exits_early(self):
         s = self.session()

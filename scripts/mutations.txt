@@ -136,3 +136,7 @@ CSV Redfish 寫成 IPMI|bmclab/report.py|s/str(r.ipmi), str(r.redfish)/str(r.ipm
 時間窗摘要漏掉 IPMI|bmclab/report.py|s/for lab, key in (("IPMI", "ipmi"), /for lab, key in (/  ## expect: ^(FAIL|ERROR): .*test_window_summary
 AC-15 掉電前送了關機指令|bmclab/cases/fault.py|s/        ctx.board.drop_pwrok()/        ctx.ipmi.chassis("off"); ctx.board.drop_pwrok()/  ## expect: ^(FAIL|ERROR): .*test_no_power_command_is_sent
 Redfish 錯誤也算就緒|bmclab/session.py|/def _not_ready_reason/,/return ""/ s/if code != 200:/if False:/  ## expect: ^(FAIL|ERROR): .*test_redfish_http_error_is_not_ready
+401 和 404 也算就緒|bmclab/session.py|/def _not_ready_reason/,/return ""/ s/if code != 200:/if code >= 500:/  ## expect: ^(FAIL|ERROR): .*test_redfish_http_error_is_not_ready
+提示文字實際電源寫成 Redfish|bmclab/report.py|s/v('power', r.power)/v('redfish', r.redfish)/  ## expect: ^(FAIL|ERROR): .*test_round_title
+CSV 原始值欄位對調|bmclab/report.py|/^ *("ipmi", "redfish", "power", "pwrok")\])$/ s/"ipmi", "redfish"/"redfish", "ipmi"/  ## expect: ^(FAIL|ERROR): .*SourceColumnTest.test_csv
+最慢的輪次各方對調|bmclab/report.py|s/IPMI={r.ipmi}／Redfish={r.redfish}/IPMI={r.redfish}／Redfish={r.ipmi}/  ## expect: ^(FAIL|ERROR): .*test_slowest_rounds

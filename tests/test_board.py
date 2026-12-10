@@ -63,6 +63,7 @@ class FakeQmpServer:
         self.mute = False            # 收到指令不回
         self.fragment = False        # 回應拆成小段送
         self.pending_events: list[str] = []   # 在下一個回應之前先送出的事件
+        self.reset_on_read: str | None = None   # 下次讀這支腳位時，回應之前先整機重置
         self.conn: socket.socket | None = None
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.srv.bind(path)
@@ -145,6 +146,9 @@ class FakeQmpServer:
             ret = {}
         elif name == "qom-get":
             pin = args["property"]
+            if pin == self.reset_on_read:
+                self.reset_on_read = None
+                self.qemu_reset()
             ret = self.pins[pin]
             self.gets += pin in self.false_reads   # PWROK 不算，一圈的讀取次數才不變
             if pin in self.false_reads and not ret:
@@ -293,12 +297,7 @@ class GuardTests(BoardTestCase):
     def test_重置事件夾在回應前_這一圈的低電位不算按鍵(self) -> None:
         b = self.started()
         self.power_on(b)
-        with self.server.lock:   # 事件排在下一個回應之前，同時腳位已經是 0
-            self.server.pins[PSOUT] = False
-            self.server.pins[RESETCON] = False
-            self.server.direction = 0
-            self.server.stuck_low = {PSOUT, RESETCON}
-            self.server.pending_events.append("RESET")
+        self.server.reset_on_read = PSOUT   # 固定在讀按鍵的途中重置，讀到的就是 0
         wait_until(lambda: EventKind.QEMU_RESET in self.kinds(b))
         self.clock.advance(10)   # 就算被當成按住，也要超過 4 秒才會出事
         self.settle(10)
@@ -353,7 +352,7 @@ class PwrokPinTests(BoardTestCase):
     def test_重置當下的腳位記在事件裡_之後寫回(self) -> None:
         b = self.started()
         self.power_on(b)
-        self.server.qemu_reset()
+        self.server.reset_on_read = PSOUT   # 固定時機，才不會被每圈的例行讀取搶先讀到 0
         wait_until(lambda: EventKind.QEMU_RESET in self.kinds(b))
         [e] = [e for e in b.events_since(0) if e.kind is EventKind.QEMU_RESET]
         self.assertEqual(e.detail, "當下 PWROK 腳位=0")
