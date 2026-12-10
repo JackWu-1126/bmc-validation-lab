@@ -88,7 +88,7 @@ QEMU 沒停|bmclab/session.py|s/self._guarded("停止 QEMU", self._stop_qemu)/pa
 中斷沒反映在 exit code|bmclab/session.py|s/outcome = Outcome.INTERRUPTED$/pass/  ## expect: test_ctrl_c_during_boot
 第二次訊號沒忽略|bmclab/session.py|s/if self.received or not self._armed:/if not self._armed:/  ## expect: test_second_ctrl_c_during_scenario_cleanup
 清理期間的訊號沒忽略|bmclab/session.py|s/^        self._armed = False$/        pass/;s/signal.signal(num, signal.SIG_IGN)/pass/  ## expect: test_signals_during_cleanup_ignored
-開機被中斷時沒補測項|bmclab/session.py|s/runner = self.runner or self._make_runner() .*/runner = self.runner; assert runner/  ## expect: test_ctrl_c_during_boot
+開機被中斷時沒補測項|bmclab/session.py|s/runner = self.runner or self._make_runner() .*/runner = self.runner; assert runner/  ## expect: test_ctrl_c_while_starting_qemu
 執行目錄沒刪|bmclab/session.py|s/self._guarded("刪除執行目錄", self.run_dir.remove)/pass/  ## expect: test_default_run_only_kf1
 sha 不符仍套用已知發現|bmclab/session.py|s/sha_ok=self.preflight.sha_ok, redactor/sha_ok=True, redactor/  ## expect: test_sha_mismatch
 已知發現沒帶入|bmclab/session.py|s/known_findings=self.config.known_findings.values()/known_findings=()/  ## expect: test_default_run_only_kf1

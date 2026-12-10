@@ -198,10 +198,11 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:6px;paddin
 .banner{border-radius:8px;padding:10px 14px;margin:12px 0;font-weight:600}
 .banner.warn{background:var(--kf-bg);color:var(--kf-fg)}
 .banner.bad{background:var(--fail-bg);color:var(--fail-fg)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
 .tile{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg)}
 .tile .n{font-size:28px;font-weight:700;line-height:1.1}
 .tile .l{font-size:13px;color:var(--mut)}
+.nw{white-space:nowrap}
 .badge{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:600;white-space:nowrap}
 .b-pass{background:var(--ok-bg);color:var(--ok-fg)}.b-fail{background:var(--fail-bg);color:var(--fail-fg)}
 .b-known{background:var(--kf-bg);color:var(--kf-fg)}.b-blocked{background:var(--blk-bg);color:var(--blk-fg)}
@@ -581,7 +582,7 @@ def _test_block(c: _Ctx, r: TestResult, stress_cycles: list[CycleStat]) -> str:
         kv.append(("發現代碼", r.finding))
     if r.expected:
         kv.append(("預期", r.expected))
-    if r.actual:
+    if r.actual and r.actual != r.reason:
         kv.append(("實際", r.actual))
     out.append("<dl class=\"kv\">" + "".join(f"<dt>{_esc(k)}</dt><dd>{_esc(v)}</dd>" for k, v in kv) + "</dl>")
     if r.evidence:
@@ -710,6 +711,23 @@ def _tiles(c: _Ctx) -> str:
         for n, lab in items) + "</div>"
 
 
+_GUIDE = (
+    ("測試方法", "工具把電源等指令送給 BMC，再看三方回報的狀態對不對得上：IPMI、Redfish（BMC 的兩個管理介面），"
+                 "以及模擬主機板的實際電源。三方要在 15 秒內一致才算通過。"),
+    ("主機板模擬器", "QEMU 只模擬 BMC 晶片，沒有主機。模擬器透過 GPIO 腳位扮演主機：回應電源鍵和 Reset，"
+                     "提供 PWROK（電源正常）和 POST（開機自我測試）完成訊號，也用來製造突然掉電等故障。"),
+    ("結果", "通過、失敗；已知發現是開發時就確認過的 BMC 問題，和新的失敗分開算；"
+             "無法執行是前置狀態帶不到或連線中斷；觀察只記錄行為，不判對錯。"),
+    ("不一致時間窗", "操作途中三方短暫回報不同狀態的時間，例如 Redfish 已回報 Off、IPMI 還回報 On。只是註記，不影響結果。"),
+    ("AC 編號", "測項對應的驗收標準，定義在專案的規格文件。"),
+)
+
+
+def _guide() -> str:
+    return ('<h2>怎麼看這份報告</h2><dl class="kv">'
+            + "".join(f"<dt>{_esc(k)}</dt><dd>{_esc(v)}</dd>" for k, v in _GUIDE) + "</dl>")
+
+
 def _findings(c: _Ctx) -> str:
     finds = [r for r in c.results if _status(r) in (Status.FAIL, Status.KNOWN)]
     out = ["<h2>發現的問題</h2>"]
@@ -723,7 +741,7 @@ def _findings(c: _Ctx) -> str:
         known = _status(r) is Status.KNOWN
         label = f"已知發現 {r.kf or '?'}" if known else "新的失敗（不是已知發現）"
         kv = [("是不是已知發現", label), ("預期", r.expected or "（未記錄）"), ("實際", r.actual or "（未記錄）")]
-        if r.reason:
+        if r.reason and r.reason != r.actual:
             kv.append(("原因", r.reason))
         if r.finding:
             kv.append(("發現代碼", r.finding))
@@ -773,7 +791,7 @@ def _tests_section(c: _Ctx) -> str:
     rows = []
     for r in c.results:
         wins = c.win_by_test[id(r)]
-        rows.append([f'<span class="mono">{_esc(r.name)}</span>', _esc(r.ac), _esc(r.title),
+        rows.append([f'<span class="mono">{_esc(r.name)}</span>', f'<span class="nw">{_esc(r.ac)}</span>', _esc(r.title),
                      _badge(_status(r)), f"{r.duration:.1f}s",
                      str(sum(1 for w in wins if WindowKind(w.kind) is WindowKind.MISMATCH))])
     out.append('<p class="small mut">測項名稱和狀態值保留英文。非 pass 的測項預設展開，pass 的點開來看局部時間軸。</p>')
@@ -851,7 +869,7 @@ def render_html(rep: RunReport) -> str:
         _hero(c), _tiles(c),
         f'<p class="small mut">junit.xml 對照：tests={len(c.results)}　failures={jf}（失敗加已知發現）　'
         f'skipped={c.counts[Status.BLOCKED]}（無法執行）。</p>',
-        _findings(c), _env(c), _tests_section(c), _timeline_section(c), _cycles_section(c), _logs_section(c),
+        _findings(c), _guide(), _env(c), _tests_section(c), _timeline_section(c), _cycles_section(c), _logs_section(c),
     ]
     return ('<!DOCTYPE html>\n<html lang="zh-Hant"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'

@@ -187,7 +187,7 @@ def _check_logged(ctx: Context, c: Check, base: _Baseline, dropped_at: float) ->
         reason += f"：新增 {len(new)} 筆，全部是 CPU 告警"
     # 唯一會給 finding 的地方：SEL 和 EventLog 都讀完，確認沒有真正的新增
     raise CheckFailed(reason, finding="power_loss_not_logged",
-                      expected="SEL 或 EventLog 至少新增一筆", actual="沒有新增")
+                      expected="SEL 或 EventLog 至少新增一筆，事後才查得到主機曾經掉電", actual="沒有新增")
 
 
 def run_pwrok(ctx: Context) -> None:
